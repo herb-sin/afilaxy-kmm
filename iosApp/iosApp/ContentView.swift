@@ -54,7 +54,10 @@ struct ContentView: View {
     // Check-in concluído hoje — compartilhado com HomeView para ocultar o banner
     @AppStorage("checkin_morning_done_date") private var morningDoneDate = ""
     @AppStorage("checkin_evening_done_date") private var eveningDoneDate = ""
-    
+    /// Check-in na tela agora (é sempre o topo da pilha: a tela não navega para outra).
+    @State private var visibleCheckIn: CheckInType? = nil
+    @Environment(\.scenePhase) private var scenePhase
+
     @State private var showSessionInvalidatedAlert = false
 
     // Emergency handling
@@ -201,8 +204,27 @@ struct ContentView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .init("AfilaxyOpenCheckIn"))) { notification in
                 let typeStr = notification.userInfo?["checkInType"] as? String ?? "MORNING"
+                let type: CheckInType = typeStr == "MORNING" ? .morning : .evening
                 selectedTab = .home
+                if visibleCheckIn == type { return }
+                // Uma tela de check-in por vez: sem isso, o noturno podia abrir por cima de uma
+                // matinal esquecida aberta desde a manhã, que reaparecia depois de confirmado.
+                if visibleCheckIn != nil, !homeNavigationPath.isEmpty {
+                    homeNavigationPath.removeLast()
+                }
+                // Notificação antiga tocada fora do horário (ex.: a matinal à noite): fica na
+                // Home, cujo cartão mostra o check-in da hora.
+                guard Self.isCheckInWindow(type) else { return }
                 homeNavigationPath.append(AppRoute.checkIn(typeStr))
+            }
+            .onChange(of: scenePhase) { phase in
+                guard phase == .active else { return }
+                CheckInNotificationScheduler.shared.removeExpiredDelivered()
+                // Tela de check-in deixada aberta fora do horário (a matinal das 7:30 vista às 22h):
+                // fecha ao voltar ao app, para não gravar a manhã com respostas da noite.
+                guard let type = visibleCheckIn, !Self.isCheckInWindow(type),
+                      !homeNavigationPath.isEmpty else { return }
+                homeNavigationPath.removeLast()
             }
             .onReceive(NotificationCenter.default.publisher(for: .init("AfilaxyEmergencyResolved"))) { notification in
                 // ChatView disparou 'Resolver' — limpa toda a pilha de navegação de volta à home
@@ -295,11 +317,14 @@ struct ContentView: View {
                 } else {
                     eveningDoneDate = today
                 }
+                CheckInNotificationScheduler.shared.removeDelivered(checkInType)
                 // Pop back to previous screen on done
                 if !homeNavigationPath.isEmpty {
                     homeNavigationPath.removeLast()
                 }
             }
+            .onAppear { visibleCheckIn = checkInType }
+            .onDisappear { if visibleCheckIn == checkInType { visibleCheckIn = nil } }
         case .map:
             MapView()
         case .portal:
@@ -337,6 +362,12 @@ struct ContentView: View {
         container.resolvedEmergencyId = nil
     }
     
+    /// Mesmas janelas do cartão da Home (HomeView.checkInCard e HomeScreenNew.kt).
+    private static func isCheckInWindow(_ type: CheckInType) -> Bool {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return type == .morning ? (5..<14).contains(hour) : hour >= 18
+    }
+
     private func handleEmergencyNotification(_ notification: Notification) {
         guard let emergencyId = notification.userInfo?["emergencyId"] as? String,
               !emergencyRouteActive else { return }

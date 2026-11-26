@@ -48,7 +48,7 @@ Esse hábito revela que muitos brasileiros com asma gerenciam a condição sem d
 
 ## Proposta de Valor
 
-Sendo a **única plataforma digital de gestão de asma em português no país**, o Afilaxy:
+Como plataforma digital de gestão de asma, o Afilaxy:
 
 - Transforma dados do paciente em **Real-World Evidence (RWE)**
 - Antecipa crises antes que aconteçam

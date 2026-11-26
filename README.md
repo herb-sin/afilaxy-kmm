@@ -1,4 +1,4 @@
-# Afilaxy — Plataforma de Bem-Estar Comunitário
+# Afilaxy — A rede de quem tem Asma
 
 [![Android CI](https://github.com/herb-sin/afilaxy-kmm/actions/workflows/android-build.yml/badge.svg)](https://github.com/herb-sin/afilaxy-kmm/actions)
 [![Shared Tests](https://github.com/herb-sin/afilaxy-kmm/actions/workflows/shared-tests.yml/badge.svg)](https://github.com/herb-sin/afilaxy-kmm/actions)
@@ -8,7 +8,7 @@
 [![KMM](https://img.shields.io/badge/KMM-Ready-brightgreen.svg)](https://kotlinlang.org/docs/multiplatform.html)
 [![Version](https://img.shields.io/badge/version-2.3.1-orange.svg)](https://github.com/herb-sin/afilaxy-kmm/releases)
 
-Somos uma plataforma de bem-estar comunitário que conecta pessoas em emergências. O Afilaxy cria uma rede P2P de localização em tempo real: quem precisa de ajuda aciona o app, e voluntários próximos são notificados e podem responder.
+Somos uma plataforma de bem-estar comunitário: uma rede de apoio da comunidade com asma que conecta pessoas em crises emergenciais. O Afilaxy cria uma rede P2P de localização em tempo real: quem precisa de ajuda aciona o app, e outros usuários com asma por perto, com o Modo Ajudante ativo, são notificados e podem responder. Cada usuário pode tanto pedir quanto ajudar.
 
 ---
 
@@ -16,20 +16,20 @@ Somos uma plataforma de bem-estar comunitário que conecta pessoas em emergênci
 
 ### O Problema
 
-Emergências do dia a dia acontecem onde menos se espera — e geralmente quando estamos sozinhos. Quem precisa de ajuda não sabe quem está por perto e disposto a auxiliar. O resultado é isolamento no momento mais crítico.
+Pacientes com asma fora do protocolo — sem acompanhamento médico e invisíveis ao sistema de saúde — que recorrem à automedicação.
 
 ### A Solução
 
 O Afilaxy resolve isso em quatro camadas:
 
-1. **Emergência P2P:** Quem precisa de ajuda aciona o app e voluntários próximos (raio 250 m) são notificados em tempo real
+1. **Emergência P2P:** Quem precisa de ajuda aciona o app e outros usuários próximos com o Modo Ajudante ativo (raio 250 m) são notificados em tempo real
 2. **Check-ins de bem-estar:** Acompanhamento contínuo do estado do usuário, matinal e noturno
 3. **Score de risco contextual:** Algoritmo que combina qualidade do ar, clima e perfil do usuário para antecipar situações de risco
 4. **Dados para a comunidade:** Dados agregados úteis para gestores e profissionais de saúde
 
 ### O Diferencial
 
-A rede de voluntários transforma o comportamento informal de socorro — que já acontece espontaneamente — em infraestrutura organizada, rastreável e útil para toda a comunidade.
+A rede de ajuda entre pessoas com asma transforma o comportamento informal de socorro — que já acontece espontaneamente — em infraestrutura organizada, rastreável e útil para toda a comunidade.
 
 ---
 
@@ -73,7 +73,7 @@ shared/
 | **Detekt** | — | Análise estática Kotlin (CI obrigatório) |
 | **SwiftLint** | — | Análise estática Swift (CI obrigatório) |
 | **WorkManager** | 2.9.0 | Check-ins agendados matinal/noturno |
-| **Google Maps** | 4.3.3 | Mapa de voluntários e estabelecimentos |
+| **Google Maps** | 4.3.3 | Mapa de ajudantes e estabelecimentos |
 
 ---
 
@@ -130,7 +130,7 @@ WAQI_API_TOKEN=SEU_TOKEN_AQUI
 | Emergência P2P com geolocalização | ✅ |
 | Chat em tempo real (Firestore) | ✅ |
 | Push notifications (FCM) | ✅ |
-| Modo Ajudante (voluntário, raio 250m) | ✅ |
+| Modo Ajudante (qualquer usuário pode ativar, raio 250m) | ✅ |
 | Check-ins de bem-estar (manhã/noite) | ✅ |
 | Score de risco contextual (AQI + clima + perfil) | ✅ |
 | Notificações preditivas baseadas em risco | ✅ |
@@ -138,7 +138,7 @@ WAQI_API_TOKEN=SEU_TOKEN_AQUI
 | Feed da comunidade (posts, likes) | ✅ |
 | Portal de profissionais de saúde | ✅ |
 | Histórico de emergências | ✅ |
-| Mapa com geolocalização e voluntários | ✅ |
+| Mapa com geolocalização e ajudantes | ✅ |
 | Conteúdo educativo | ✅ |
 | Sessão única por dispositivo (kick-out automático) | ✅ |
 | Persistência do histórico de risco diário | ✅ |
@@ -169,7 +169,7 @@ WAQI_API_TOKEN=SEU_TOKEN_AQUI
 
 ### Implementado
 
-- **Emergência P2P:** Geolocalização + chat em tempo real com voluntários próximos (raio 250m)
+- **Emergência P2P:** Geolocalização + chat em tempo real com ajudantes próximos (raio 250m)
 - **Score de Risco Contextual:** Motor heurístico com escala não-linear — combina AQI (WAQI), clima (OpenMeteo), perfil autodeclarado e histórico de crises dos últimos 7 dias para gerar score 0–100 em 4 níveis (Baixo / Moderado / Alto / Muito Alto). Histórico diário persistido para futura análise de tendência e ML
 - **Crises graves (GINA):** Registro de crise grave — corticoide oral por 3 dias ou mais, pronto-socorro/UPA ou internação — em três momentos: histórico dos 12 meses no Perfil (com UTI/intubação alguma vez), perguntas complementares junto ao ACT e diálogo pós-crise. Com crise grave no último ano ou UTI/intubação, o score de risco nunca fica abaixo de Moderado
 - **Teste de Controle da Asma (ACT) e Meu Controle:** ACT a cada 4 semanas com histórico, atalho "Meu Controle" no Suporte Rápido e aviso ao refazer antes de 28 dias
@@ -217,7 +217,7 @@ WAQI_API_TOKEN=SEU_TOKEN_AQUI
 
 O modelo evolui em três estágios, do mais imediato ao mais estratégico:
 
-### Estágio 1 — B2B · Ativo
+### Estágio 1 — B2B · Em validação
 
 Assinaturas para profissionais de saúde que atendem a comunidade de usuários da plataforma:
 
@@ -245,6 +245,7 @@ Dados agregados para gestores públicos identificarem regiões com maior concent
 | **Ideiaz** | Participante |
 | **InovAtiva Brasil** | Graduado |
 | **Parque Tecnológico de Santos** | Empresa apoiada |
+| **PIER — Programa de Inovação, Empreendedorismo e Redes (Parque Tecnológico de Santos + Sebrae)** | Em andamento (bootcamp em novembro de 2026). Santos é a cidade onde pretendemos implementar a solução |
 | **InovAtiva Impacto 2026** | Candidato |
 
 ---

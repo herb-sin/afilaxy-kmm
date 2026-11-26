@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import java.util.Calendar
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -195,7 +196,19 @@ class MainActivity : ComponentActivity() {
      * O envio automático do `_yes` só vale com o código da própria notificação
      * (QuickActionToken); vindo de outro app, abre o formulário normal.
      */
-    private fun openScreenDestination(openScreen: String?, fromOwnNotification: Boolean): String? = when (openScreen) {
+    private fun openScreenDestination(openScreen: String?, fromOwnNotification: Boolean): String? {
+        // Notificação antiga tocada fora do horário (a matinal das 07:30 tocada à noite): fica
+        // na Home, cujo cartão mostra o check-in da hora. Mesmas janelas do HomeScreenNew.kt.
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val inWindow = when {
+            openScreen?.startsWith("morning_checkin") == true -> hour in 5 until 14
+            openScreen?.startsWith("evening_checkin") == true -> hour >= 18
+            else -> true
+        }
+        return if (inWindow) checkInRoute(openScreen, fromOwnNotification) else null
+    }
+
+    private fun checkInRoute(openScreen: String?, fromOwnNotification: Boolean): String? = when (openScreen) {
         "morning_checkin"     -> AppRoutes.checkIn("MORNING")
         "morning_checkin_yes" -> if (fromOwnNotification) AppRoutes.checkIn("MORNING", quick = true) else AppRoutes.checkIn("MORNING")
         "morning_checkin_no"  -> AppRoutes.checkIn("MORNING", quick = false)

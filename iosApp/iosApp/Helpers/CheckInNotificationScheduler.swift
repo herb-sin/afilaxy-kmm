@@ -51,6 +51,23 @@ class CheckInNotificationScheduler {
         }
     }
 
+    /// Tira da tela de bloqueio e da Central de Notificações os lembretes cujo horário de
+    /// resposta já passou (mesmas janelas do cartão da Home): a matinal das 7:30, não
+    /// respondida, ficava lá até a noite e abria o check-in da manhã às 22h.
+    func removeExpiredDelivered() {
+        let hour = Calendar.current.component(.hour, from: Date())
+        var ids: [String] = []
+        if !(5..<14).contains(hour) { ids.append(morningId) }
+        if hour < 18 { ids.append(eveningId) }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+    }
+
+    /// Check-in respondido: o lembrete dele não tem mais o que fazer na tela.
+    func removeDelivered(_ type: CheckInType) {
+        UNUserNotificationCenter.current()
+            .removeDeliveredNotifications(withIdentifiers: [type == .morning ? morningId : eveningId])
+    }
+
     /// Remove todas as notificações de check-in pendentes (usado no logout).
     func cancelAll() {
         UNUserNotificationCenter.current()
