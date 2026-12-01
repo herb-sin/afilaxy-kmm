@@ -23,9 +23,9 @@ struct HomeView: View {
     @State private var showHelperErrorAlert = false
     @State private var helperErrorMessage = ""
     @State private var showNps = false
-    @State private var showPostCrisisDialog = false
-    // Pós-crise etapa 2 (convite para consulta), aberta depois da etapa 1 (pronto-socorro/UPA).
-    @State private var showPostCrisisConsultation = false
+    // Segura o card pós-crise na tela depois da última resposta (a fila já esvaziou),
+    // para mostrar a orientação da etapa 2. Ver PostCrisisCardView.
+    @State private var postCrisisFollowUpOpen = false
     @StateObject private var actWrapper: ActViewModelWrapper = {
         if let vm = ViewModelProvider.shared.getActViewModel() {
             return ActViewModelWrapper(vm)
@@ -84,6 +84,11 @@ struct HomeView: View {
                 // Risk Widget — visível apenas se localização disponível
                 if riskLocation != nil || container.risk.state?.isLoading == true {
                     RiskWidgetView(riskState: container.risk.state)
+                }
+
+                // Acompanhamento pós-crise — card (não alerta) para nunca bloquear o "Solicitar Ajuda"
+                if showPostCrisisCard {
+                    postCrisisCard
                 }
 
                 // Check-in Card — matinal (até 14h) ou noturno (a partir das 18h)
@@ -172,7 +177,8 @@ struct HomeView: View {
         .onAppear {
             fetchWeeklyStatus()
             checkNps()
-            checkPostCrisisDialog()
+            // Pedidos sem resposta pós-crise (60 min a 48 h), lidos do emergency_requests.
+            container.emergency.vm?.loadPendingPostCrisis()
             actWrapper.loadLatest()
             fetchLocationForRisk()
             helperIntendedValue = container.emergency.state?.isHelperMode == true
@@ -196,26 +202,6 @@ struct HomeView: View {
                     showNps = false
                 }
             )
-        }
-        // Pós-crise etapa 1: pronto-socorro/UPA ou internação? Gravado no pedido (espelha HomeScreenNew.kt).
-        .alert("Que bom que você está bem", isPresented: $showPostCrisisDialog) {
-            Button("Sim") { answerPostCrisisEmergencyVisit(true) }
-            Button("Não") { answerPostCrisisEmergencyVisit(false) }
-            Button("Prefiro não dizer", role: .cancel) { answerPostCrisisEmergencyVisit(nil) }
-        } message: {
-            Text("Depois do seu pedido de ajuda, você precisou ir ao pronto-socorro/UPA ou ficou internado?")
-        }
-        // Pós-crise, etapa 2: convite para dar continuidade ao tratamento.
-        .alert("Continue cuidando de você", isPresented: $showPostCrisisConsultation) {
-            Button("Quero agendar uma consulta") {
-                UserDefaults.standard.set(true, forKey: "post_crisis_dialog_shown")
-                container.emergency.vm?.registerConsultationInterest(source: "post_crisis_dialog")
-            }
-            Button("Agora não", role: .cancel) {
-                UserDefaults.standard.set(true, forKey: "post_crisis_dialog_shown")
-            }
-        } message: {
-            Text("A comunidade Afilaxy estava do seu lado. Quer dar continuidade ao seu tratamento com um especialista?")
         }
         .sheet(isPresented: $showReportExport) {
             HealthReportExportView()
@@ -248,6 +234,8 @@ struct HomeView: View {
         WeeklyStatusCard(
             weeklyCount: weeklyCount,
             totalEmergencies: totalEmergencies,
+            onOpenAct: { navigationPath.append(AppRoute.actTest) },
+            onOpenReport: { showReportExport = true },
             onExportLogs: {
                 let urls = FileLogger.shared.getAllLogFileURLs()
                 guard !urls.isEmpty else { return }
@@ -265,7 +253,12 @@ struct HomeView: View {
             Text("Todos os arquivos de log serão apagados.")
         }
         #else
-        WeeklyStatusCard(weeklyCount: weeklyCount, totalEmergencies: totalEmergencies)
+        WeeklyStatusCard(
+            weeklyCount: weeklyCount,
+            totalEmergencies: totalEmergencies,
+            onOpenAct: { navigationPath.append(AppRoute.actTest) },
+            onOpenReport: { showReportExport = true }
+        )
         #endif
     }
 
@@ -815,33 +808,34 @@ extension HomeView {
     }
 }
 
-// MARK: - Post-Crisis Dialog Helpers
+// MARK: - Post-Crisis Card
 
 extension HomeView {
 
-    /// Pós-crise etapa 1 (`nil` = preferiu não responder, nada é gravado). A etapa 2 abre com
-    /// atraso porque o SwiftUI não apresenta um alert enquanto o anterior ainda fecha.
-    private func answerPostCrisisEmergencyVisit(_ visited: Bool?) {
-        if let visited = visited,
-           let emergencyId = UserDefaults.standard.string(forKey: "last_emergency_id") {
-            container.emergency.vm?.registerPostCrisisEmergencyVisit(emergencyId: emergencyId, visited: visited)
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            showPostCrisisConsultation = true
-        }
+    /// Nunca durante um pedido ativo: a pergunta é sobre crises que já passaram.
+    var showPostCrisisCard: Bool {
+        let state = container.emergency.state
+        guard state?.hasActiveEmergency != true else { return false }
+        return !(state?.pendingPostCrisis.isEmpty ?? true) || postCrisisFollowUpOpen
     }
 
-    /// Exibido 60 min após um pedido de emergência (mesma janela que HomeScreenNew.kt
-    /// no Android — ver last_emergency_requested_at em EmergencyView.swift).
-    private func checkPostCrisisDialog() {
-        guard !UserDefaults.standard.bool(forKey: "post_crisis_dialog_shown") else { return }
-        guard let requestedAtStr = UserDefaults.standard.string(forKey: "last_emergency_requested_at"),
-              let requestedAt = Double(requestedAtStr) else { return }
-        let sixtyMinMs: Double = 60 * 60 * 1000
-        let fortyEightHMs: Double = 48 * 60 * 60 * 1000
-        let elapsed = Date().timeIntervalSince1970 * 1000 - requestedAt
-        if elapsed >= sixtyMinMs && elapsed <= fortyEightHMs {
-            showPostCrisisDialog = true
-        }
+    var postCrisisCard: some View {
+        PostCrisisCardView(
+            pending: container.emergency.state?.pendingPostCrisis ?? [],
+            actDue: isActReminderDue,
+            onAnswer: { id, visited in
+                container.emergency.vm?.registerPostCrisisEmergencyVisit(emergencyId: id, visited: visited)
+            },
+            onDecline: { id in
+                container.emergency.vm?.declinePostCrisisEmergencyVisit(emergencyId: id)
+            },
+            onJoinWaitlist: { id in
+                container.emergency.vm?.registerConsultationInterest(source: "post_crisis_card", emergencyId: id)
+            },
+            onOpenAct: { navigationPath.append(AppRoute.actTest) },
+            onOpenReport: { showReportExport = true },
+            onFollowUpOpen: { postCrisisFollowUpOpen = true },
+            onClose: { postCrisisFollowUpOpen = false }
+        )
     }
 }

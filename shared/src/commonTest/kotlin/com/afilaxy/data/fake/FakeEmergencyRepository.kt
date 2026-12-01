@@ -114,10 +114,12 @@ class FakeEmergencyRepository(
 
     var registerConsultationInterestCallCount = 0
     var lastConsultationInterestSource: String? = null
+    var lastConsultationInterestEmergencyId: String? = null
 
-    override suspend fun registerConsultationInterest(source: String): Result<Unit> {
+    override suspend fun registerConsultationInterest(source: String, emergencyId: String?): Result<Unit> {
         registerConsultationInterestCallCount++
         lastConsultationInterestSource = source
+        lastConsultationInterestEmergencyId = emergencyId
         return if (shouldSucceed) Result.success(Unit)
         else Result.failure(Exception("Erro ao registrar interesse"))
     }
@@ -129,6 +131,20 @@ class FakeEmergencyRepository(
         return if (shouldSucceed) Result.success(Unit)
         else Result.failure(Exception("Erro ao registrar ida ao pronto-socorro"))
     }
+
+    var lastPostCrisisDeclined: String? = null
+
+    override suspend fun declinePostCrisisEmergencyVisit(emergencyId: String): Result<Unit> {
+        lastPostCrisisDeclined = emergencyId
+        return if (shouldSucceed) Result.success(Unit)
+        else Result.failure(Exception("Erro ao registrar recusa"))
+    }
+
+    var pendingPostCrisis: List<com.afilaxy.domain.model.PendingPostCrisis> = emptyList()
+
+    override suspend fun getPendingPostCrisis(nowMs: Long): Result<List<com.afilaxy.domain.model.PendingPostCrisis>> =
+        if (shouldSucceed) Result.success(pendingPostCrisis)
+        else Result.failure(Exception("Erro ao carregar pendências"))
 
     // Test helpers
     fun setShouldSucceed(value: Boolean) { shouldSucceed = value }

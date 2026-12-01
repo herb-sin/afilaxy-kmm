@@ -203,4 +203,35 @@ class EmergencyViewModelTest {
 
         assertNull(viewModel.state.value.error)
     }
+
+    @Test
+    fun `loadPendingPostCrisis preenche a fila e respostas removem da fila`() = runTest(testDispatcher) {
+        emergencyRepository.pendingPostCrisis = listOf(
+            com.afilaxy.domain.model.PendingPostCrisis("a", 2L),
+            com.afilaxy.domain.model.PendingPostCrisis("b", 1L)
+        )
+        viewModel.loadPendingPostCrisis()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("a", "b"), viewModel.state.value.pendingPostCrisis.map { it.emergencyId })
+
+        viewModel.registerPostCrisisEmergencyVisit("a", true)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("b"), viewModel.state.value.pendingPostCrisis.map { it.emergencyId })
+        assertEquals("a" to true, emergencyRepository.lastPostCrisisEmergencyVisit)
+
+        viewModel.declinePostCrisisEmergencyVisit("b")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.state.value.pendingPostCrisis.isEmpty())
+        assertEquals("b", emergencyRepository.lastPostCrisisDeclined)
+    }
+
+    @Test
+    fun `registerConsultationInterest envia o pedido de origem`() = runTest(testDispatcher) {
+        viewModel.registerConsultationInterest("post_crisis_card", "a")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(1, emergencyRepository.registerConsultationInterestCallCount)
+        assertEquals("post_crisis_card", emergencyRepository.lastConsultationInterestSource)
+        assertEquals("a", emergencyRepository.lastConsultationInterestEmergencyId)
+    }
 }

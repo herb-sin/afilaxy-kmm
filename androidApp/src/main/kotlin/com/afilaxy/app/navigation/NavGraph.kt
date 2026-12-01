@@ -473,11 +473,8 @@ fun NavGraph(
                             "onNavigateToRequest ignorado — back stack=$routes")
                         return@EmergencyScreen
                     }
-                    // Salva timestamp para o diálogo pós-crise (exibido 60 min depois)
-                    prefs.putString("last_emergency_requested_at", System.currentTimeMillis().toString())
-                    // Id do pedido: o diálogo pós-crise grava nele se houve ida ao pronto-socorro
-                    prefs.putString("last_emergency_id", emergencyId)
-                    prefs.putBoolean("post_crisis_dialog_shown", false)
+                    // O acompanhamento pós-crise não depende mais de chaves locais: a Home lê os
+                    // pedidos sem resposta direto do emergency_requests (ver PostCrisisCard).
                     navController.navigate("emergency_request/$emergencyId") {
                         launchSingleTop = true  // evita duplicata se já estiver no topo
                     }

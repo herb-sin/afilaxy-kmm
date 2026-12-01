@@ -8,6 +8,9 @@ struct WeeklyStatusCard: View {
     // Total acumulado de todas as semanas — nunca zera na virada ISO.
     // -1 enquanto carrega (exibe skeleton junto com weeklyCount=-1).
     var totalEmergencies: Int = -1
+    /// Ações do alerta de asma possivelmente não controlada (3+ pedidos na semana).
+    var onOpenAct: (() -> Void)? = nil
+    var onOpenReport: (() -> Void)? = nil
     var onExportLogs: (() -> Void)? = nil
     var onClearLogs: (() -> Void)? = nil
 
@@ -107,6 +110,40 @@ struct WeeklyStatusCard: View {
                     .background(Color.white.opacity(0.18))
                     .clipShape(Capsule())
                 }
+
+                // Pelo GINA, sintomas ou uso do resgate mais de 2 vezes por semana já indicam
+                // asma não controlada. A partir de 3 pedidos, o card troca o acolhimento por um
+                // alerta com ação. Espelha HomeWelcomeCard (HomeScreenNew.kt).
+                if weeklyCount >= 3 {
+                    VStack(spacing: 8) {
+                        if let onOpenAct {
+                            Button(action: onOpenAct) {
+                                Text("Fazer o Teste de Controle da Asma")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 11)
+                                    .foregroundColor(config.gradientColors.last ?? .red)
+                                    .background(Color.white)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if let onOpenReport {
+                            Button(action: onOpenReport) {
+                                Text("Gerar relatório para o médico")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 11)
+                                    .foregroundColor(.white)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .stroke(Color.white.opacity(0.7), lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
             .padding(20)
         }
@@ -149,6 +186,9 @@ private struct StatusConfig {
     let pillText: String
     let shadowColor: Color
 
+    private static let frequentCrisesBody =
+        "Crises frequentes indicam que a asma pode não estar controlada. Vale conversar com um médico sobre o seu tratamento — o teste e o relatório abaixo ajudam nessa conversa."
+
     static func from(count: Int) -> StatusConfig {
         switch count {
         case -1:
@@ -178,32 +218,34 @@ private struct StatusConfig {
                 pillText: "1 pedido esta semana",
                 shadowColor: Color(hex: "#F4A825").opacity(0.35)
             )
+        // A escala só escurece com a contagem (azul → âmbar → laranja → vermelho →
+        // vermelho-escuro): mais pedidos nunca podem parecer mais "leves".
         case 2:
             return StatusConfig(
                 icon: "heart.circle.fill",
-                gradientColors: [Color(hex: "#C62828"), Color(hex: "#7B1A1A")],
-                headline: "2º pedido de ajuda esta semana.",
-                body: "Você não está sozinho. A comunidade Afilaxy está aqui — continue se cuidando.",
+                gradientColors: [Color(hex: "#E65100"), Color(hex: "#BF360C")],
+                headline: "2 pedidos de ajuda esta semana.",
+                body: "Você não está só. Se as crises estão ficando frequentes, observe o que pode estar desencadeando e mantenha a bombinha por perto.",
                 pillText: "2 pedidos esta semana",
-                shadowColor: Color(hex: "#C62828").opacity(0.4)
+                shadowColor: Color(hex: "#E65100").opacity(0.4)
             )
         case 3:
             return StatusConfig(
-                icon: "heart.circle.fill",
-                gradientColors: [Color(hex: "#4A0000"), Color(hex: "#1A0000")],
-                headline: "Você já pediu ajuda \(count) vezes esta semana.",
-                body: "Você não está sozinho. A comunidade Afilaxy está aqui — continue se cuidando.",
-                pillText: "\(count) pedidos esta semana",
-                shadowColor: Color(hex: "#4A0000").opacity(0.5)
+                icon: "exclamationmark.octagon.fill",
+                gradientColors: [Color(hex: "#C62828"), Color(hex: "#8E0000")],
+                headline: "Você já pediu ajuda 3 vezes esta semana.",
+                body: frequentCrisesBody,
+                pillText: "3 pedidos esta semana",
+                shadowColor: Color(hex: "#C62828").opacity(0.45)
             )
         default:
             return StatusConfig(
-                icon: "heart.circle.fill",
-                gradientColors: [Color(hex: "#6A0DAD"), Color(hex: "#3D0066")],
+                icon: "exclamationmark.octagon.fill",
+                gradientColors: [Color(hex: "#8E0000"), Color(hex: "#3E0000")],
                 headline: "Você já pediu ajuda \(count) vezes esta semana.",
-                body: "Você não está sozinho. A comunidade Afilaxy está aqui — continue se cuidando.",
+                body: frequentCrisesBody,
                 pillText: "\(count) pedidos esta semana",
-                shadowColor: Color(hex: "#6A0DAD").opacity(0.5)
+                shadowColor: Color(hex: "#8E0000").opacity(0.5)
             )
         }
     }

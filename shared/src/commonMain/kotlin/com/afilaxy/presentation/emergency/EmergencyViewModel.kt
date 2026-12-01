@@ -408,26 +408,55 @@ class EmergencyViewModel(
         _state.update { it.copy(error = null) }
     }
 
-    /** Registra interesse em agendar consulta (ex.: diálogo pós-crise). Fire-and-forget:
-     *  não há estado de loading/erro na UI, é um sinal de lead, não uma ação crítica. */
-    fun registerConsultationInterest(source: String) {
+    /** Inscreve na lista de espera de especialistas parceiros — só depois que a pessoa
+     *  confirmou o consentimento de contato na tela. Fire-and-forget: a UI já mostra a
+     *  confirmação; uma falha aqui não deve bloquear a pessoa. */
+    fun registerConsultationInterest(source: String, emergencyId: String?) {
         viewModelScope.coroutineScope.launch {
-            emergencyRepository.registerConsultationInterest(source)
+            emergencyRepository.registerConsultationInterest(source, emergencyId)
                 .onFailure { e ->
                     com.afilaxy.util.Logger.e("EmergencyViewModel", "registerConsultationInterest failed: ${e.message}", e)
                 }
         }
     }
 
-    /** Resposta do diálogo pós-crise: precisou de pronto-socorro/UPA ou internação?
-     *  Fire-and-forget, como registerConsultationInterest. */
+    /** Carrega os pedidos sem resposta pós-crise (janela de 60 min a 48 h). Chamado ao abrir a Home. */
+    fun loadPendingPostCrisis() {
+        viewModelScope.coroutineScope.launch {
+            emergencyRepository.getPendingPostCrisis(com.afilaxy.domain.model.getCurrentTimeMillis())
+                .onSuccess { pending -> _state.update { it.copy(pendingPostCrisis = pending) } }
+                .onFailure { e ->
+                    com.afilaxy.util.Logger.e("EmergencyViewModel", "loadPendingPostCrisis failed: ${e.message}", e)
+                }
+        }
+    }
+
+    /** Resposta pós-crise: precisou de pronto-socorro/UPA ou internação?
+     *  Remove da fila na hora (a UI avança) e grava em segundo plano. */
     fun registerPostCrisisEmergencyVisit(emergencyId: String, visited: Boolean) {
         if (emergencyId.isBlank()) return
+        removePendingPostCrisis(emergencyId)
         viewModelScope.coroutineScope.launch {
             emergencyRepository.registerPostCrisisEmergencyVisit(emergencyId, visited)
                 .onFailure { e ->
                     com.afilaxy.util.Logger.e("EmergencyViewModel", "registerPostCrisisEmergencyVisit failed: ${e.message}", e)
                 }
         }
+    }
+
+    /** "Prefiro não dizer": grava a recusa explícita e remove da fila. */
+    fun declinePostCrisisEmergencyVisit(emergencyId: String) {
+        if (emergencyId.isBlank()) return
+        removePendingPostCrisis(emergencyId)
+        viewModelScope.coroutineScope.launch {
+            emergencyRepository.declinePostCrisisEmergencyVisit(emergencyId)
+                .onFailure { e ->
+                    com.afilaxy.util.Logger.e("EmergencyViewModel", "declinePostCrisisEmergencyVisit failed: ${e.message}", e)
+                }
+        }
+    }
+
+    private fun removePendingPostCrisis(emergencyId: String) {
+        _state.update { s -> s.copy(pendingPostCrisis = s.pendingPostCrisis.filterNot { it.emergencyId == emergencyId }) }
     }
 }

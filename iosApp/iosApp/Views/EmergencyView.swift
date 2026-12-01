@@ -337,13 +337,8 @@ struct EmergencyView: View {
                 countdownTimer = nil
                 statusListener?.remove()
                 statusListener = nil
-                // Salva timestamp para o diálogo pós-crise (exibido 60 min depois na Home) —
-                // espelha NavGraph.kt (Android) no mesmo momento: nova emergência detectada.
-                let nowMs = String(Int64(Date().timeIntervalSince1970 * 1000))
-                UserDefaults.standard.set(nowMs, forKey: "last_emergency_requested_at")
-                // Id do pedido: o diálogo pós-crise grava nele se houve ida ao pronto-socorro
-                UserDefaults.standard.set(eid, forKey: "last_emergency_id")
-                UserDefaults.standard.set(false, forKey: "post_crisis_dialog_shown")
+                // O acompanhamento pós-crise não depende mais de chaves locais: a Home lê os
+                // pedidos sem resposta direto do emergency_requests (ver PostCrisisCardView).
             }
             guard !chatNavigated else { return }
             if statusListener == nil {

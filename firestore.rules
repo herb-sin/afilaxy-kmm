@@ -84,13 +84,15 @@ service cloud.firestore {
         && (
           // Requester: cancel (active+status), severity, samuCalled/At, resolvedAt,
           // contexto ambiental da crise (env*, gravado logo após a criação),
-          // resposta do diálogo pós-crise (ida ao pronto-socorro/UPA — crise grave, GINA)
+          // resposta do acompanhamento pós-crise (ida ao pronto-socorro/UPA — crise grave, GINA —
+          // ou recusa explícita em emergencyVisitDeclined)
           (request.auth.uid == resource.data.requesterId
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['status', 'active', 'severity', 'samuCalled', 'samuCalledAt', 'resolvedAt',
                            'envTemperature', 'envHumidity', 'envAqi', 'envPm25', 'envCapturedAt',
-                           'emergencyVisitAfter', 'emergencyVisitAnsweredAt'])
+                           'emergencyVisitAfter', 'emergencyVisitDeclined', 'emergencyVisitAnsweredAt'])
             && (!('emergencyVisitAfter' in request.resource.data) || request.resource.data.emergencyVisitAfter is bool)
+            && (!('emergencyVisitDeclined' in request.resource.data) || request.resource.data.emergencyVisitDeclined == true)
             && activeOnlyTurnsOff())
           // Helper atribuído: encerrar (status+active+resolvedAt)
           || (request.auth.uid == resource.data.helperId
@@ -261,14 +263,17 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
-    // Sinal de interesse em agendar consulta (diálogo pós-crise) — write-only,
-    // o app nunca lê de volta; consumido manualmente/exportado pela equipe.
+    // Lista de espera de especialistas parceiros (acompanhamento pós-crise) — write-only,
+    // o app nunca lê de volta; exportado pela equipe. Só aceita inscrição com o
+    // consentimento de contato confirmado na tela (contactConsent == true).
     match /consultation_interest/{interestId} {
       allow create: if isAuthenticated()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.keys().hasOnly(['userId', 'source', 'timestamp'])
+        && request.resource.data.keys().hasOnly(['userId', 'source', 'timestamp', 'contactConsent', 'emergencyId'])
         && request.resource.data.source is string
-        && request.resource.data.timestamp is number;
+        && request.resource.data.timestamp is number
+        && request.resource.data.contactConsent == true
+        && (!('emergencyId' in request.resource.data) || request.resource.data.emergencyId is string);
       allow read, update, delete: if false;
     }
 

@@ -576,20 +576,22 @@ class EmergencyRepositoryImpl(
         } catch (e: Exception) { null }
     }
 
-    // Sinal de interesse em agendar consulta — captado no diálogo pós-crise (ver
-    // HomeScreenNew.kt). Write-only por design (ver firestore.rules): o app nunca lê de
-    // volta, é consumido manualmente/exportado pela equipe para dar continuidade ao
-    // tratamento do paciente fora do app.
-    override suspend fun registerConsultationInterest(source: String): Result<Unit> {
+    // Lista de espera de especialistas parceiros — captada no acompanhamento pós-crise
+    // (PostCrisisCard). Write-only por design (ver firestore.rules): o app nunca lê de
+    // volta, é exportado pela equipe. contactConsent é sempre true: a UI só chama isto
+    // depois que a pessoa confirma o texto de consentimento de contato.
+    override suspend fun registerConsultationInterest(source: String, emergencyId: String?): Result<Unit> {
         return try {
             val userId = auth.currentUser?.uid
                 ?: return Result.failure(IllegalStateException("User not authenticated"))
 
-            val data = mapOf(
-                "userId" to userId,
-                "source" to source,
-                "timestamp" to getCurrentTimeMillis()
-            )
+            val data = buildMap<String, Any> {
+                put("userId", userId)
+                put("source", source)
+                put("timestamp", getCurrentTimeMillis())
+                put("contactConsent", true)
+                if (!emergencyId.isNullOrBlank()) put("emergencyId", emergencyId)
+            }
             firestore.collection("consultation_interest").add(data)
             Result.success(Unit)
         } catch (e: Exception) {
@@ -609,6 +611,40 @@ class EmergencyRepositoryImpl(
                 )
             )
             Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun declinePostCrisisEmergencyVisit(emergencyId: String): Result<Unit> {
+        return try {
+            firestore.collection("emergency_requests").document(emergencyId).update(
+                mapOf(
+                    "emergencyVisitDeclined" to true,
+                    "emergencyVisitAnsweredAt" to getCurrentTimeMillis()
+                )
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Filtro só por requesterId no servidor (exigido pela regra de list e sem índice
+    // composto, como em EnvironmentalRepositoryImpl); janela e "já respondido" no cliente.
+    override suspend fun getPendingPostCrisis(nowMs: Long): Result<List<com.afilaxy.domain.model.PendingPostCrisis>> {
+        return try {
+            val userId = auth.currentUser?.uid
+                ?: return Result.failure(IllegalStateException("User not authenticated"))
+            val docs = firestore.collection("emergency_requests")
+                .where { "requesterId" equalTo userId }
+                .get().documents
+            val requests = docs.map { doc ->
+                val requestedAt = try { doc.get<Long?>("timestamp") } catch (e: Exception) { null } ?: 0L
+                val answeredAt = try { doc.get<Long?>("emergencyVisitAnsweredAt") } catch (e: Exception) { null }
+                Triple(doc.id, requestedAt, answeredAt != null)
+            }
+            Result.success(com.afilaxy.domain.model.PostCrisisFollowUp.selectPending(requests, nowMs))
         } catch (e: Exception) {
             Result.failure(e)
         }

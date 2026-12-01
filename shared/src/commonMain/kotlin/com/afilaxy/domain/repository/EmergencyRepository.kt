@@ -23,13 +23,27 @@ interface EmergencyRepository {
     fun observeNearbyEmergencies(latitude: Double, longitude: Double, radiusKm: Double): Flow<List<Emergency>>
     fun observeEmergencyStatus(emergencyId: String): Flow<String?>
     suspend fun getEmergencyExpiresAt(emergencyId: String): Long?
-    suspend fun registerConsultationInterest(source: String): Result<Unit>
+    /**
+     * Inscrição na lista de espera de especialistas parceiros. Só é gravada com o
+     * consentimento explícito de contato (LGPD: dado de saúde, finalidade declarada na tela).
+     * @param emergencyId pedido de ajuda que originou o interesse, quando houver
+     */
+    suspend fun registerConsultationInterest(source: String, emergencyId: String?): Result<Unit>
 
     /**
      * Grava no próprio pedido de ajuda se, depois dele, a pessoa precisou ir ao
      * pronto-socorro/UPA ou foi internada — critério de crise grave da GINA.
-     * Respondido no diálogo pós-crise; só o solicitante pode gravar (firestore.rules).
+     * Respondido no acompanhamento pós-crise; só o solicitante pode gravar (firestore.rules).
      */
     suspend fun registerPostCrisisEmergencyVisit(emergencyId: String, visited: Boolean): Result<Unit>
+
+    /**
+     * Grava que a pessoa preferiu não responder (emergencyVisitDeclined) — diferencia
+     * "recusou" de "nunca foi perguntado" na análise dos dados.
+     */
+    suspend fun declinePostCrisisEmergencyVisit(emergencyId: String): Result<Unit>
+
+    /** Pedidos do usuário atual ainda sem resposta pós-crise, dentro da janela de 60 min a 48 h. */
+    suspend fun getPendingPostCrisis(nowMs: Long): Result<List<com.afilaxy.domain.model.PendingPostCrisis>>
 
 }

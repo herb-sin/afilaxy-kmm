@@ -20,5 +20,7 @@ data class EmergencyState(
     val hasActiveEmergency: Boolean = false,
     val isRequester: Boolean = false, // true = criou a emergência, false = aceitou como helper
     val userLatitude: Double = 0.0,
-    val userLongitude: Double = 0.0
+    val userLongitude: Double = 0.0,
+    /** Pedidos sem resposta pós-crise (mais recente primeiro) — alimenta o PostCrisisCard da Home. */
+    val pendingPostCrisis: List<com.afilaxy.domain.model.PendingPostCrisis> = emptyList()
 )

@@ -120,7 +120,7 @@ RISK_FIELDS = [
 
 EMERGENCY_FIELDS = [
     "participant", "date", "hour", "status", "severity", "matched", "durationMin",
-    "samuCalled", "emergencyVisitAfter",
+    "samuCalled", "emergencyVisitAfter", "emergencyVisitStatus",
     "envTemperature", "envHumidity", "envAqi", "envPm25",
     "regionLat", "regionLon",
 ]
@@ -253,6 +253,13 @@ def export_user(db, uid, pid, since_ms, counts):
             "durationMin": round((resolved - ts) / 60000) if resolved and resolved >= ts else None,
             "samuCalled": d.get("samuCalled"),
             "emergencyVisitAfter": d.get("emergencyVisitAfter"),
+            # answered = respondeu Sim/Não; declined = "Prefiro não dizer";
+            # unanswered = nunca respondeu (não confundir recusa com ausência de pergunta)
+            "emergencyVisitStatus": (
+                "answered" if d.get("emergencyVisitAfter") is not None
+                else "declined" if d.get("emergencyVisitDeclined")
+                else "unanswered"
+            ),
             "envTemperature": d.get("envTemperature"),
             "envHumidity": d.get("envHumidity"),
             "envAqi": d.get("envAqi"),

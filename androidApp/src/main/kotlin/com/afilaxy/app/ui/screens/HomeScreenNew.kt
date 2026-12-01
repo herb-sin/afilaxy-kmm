@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import com.afilaxy.app.ui.components.RequestLocationPermission
+import com.afilaxy.app.ui.components.PostCrisisCard
 import com.afilaxy.app.ui.components.RiskWidget
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
@@ -91,10 +92,6 @@ fun HomeScreenNew(
     var showHelperPermission by remember { mutableStateOf(false) }
     var showHelperConsentDialog by remember { mutableStateOf(false) }
     var showNps by remember { mutableStateOf(false) }
-    var showPostCrisisDialog by remember { mutableStateOf(false) }
-    // Etapa 1 do pós-crise: pergunta se precisou de pronto-socorro/UPA ou internação
-    // (crise grave pela GINA). Etapa 2: o convite para consulta que já existia.
-    var postCrisisAskedEmergencyVisit by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     val today = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
 
@@ -109,17 +106,10 @@ fun HomeScreenNew(
         }
     }
 
-    // Diálogo pós-crise: exibido 60 min após um pedido de emergência realizado
+    // Acompanhamento pós-crise: pedidos sem resposta entre 60 min e 48 h, lidos do próprio
+    // emergency_requests (todos os pedidos da janela, não só o último). Ver PostCrisisCard.
     LaunchedEffect(Unit) {
-        val requestedAtStr = prefsRepo.getString("last_emergency_requested_at", null) ?: return@LaunchedEffect
-        val requestedAt = requestedAtStr.toLongOrNull() ?: return@LaunchedEffect
-        val dialogShown = prefsRepo.getBoolean("post_crisis_dialog_shown", false)
-        val elapsed = System.currentTimeMillis() - requestedAt
-        val sixtyMinMs = 60L * 60 * 1000
-        val fortyEightHMs = 48L * 60 * 60 * 1000
-        if (!dialogShown && elapsed >= sixtyMinMs && elapsed <= fortyEightHMs) {
-            showPostCrisisDialog = true
-        }
+        viewModel.loadPendingPostCrisis()
     }
 
     // Teste de Controle da Asma (ACT) — carrega o último resultado para decidir
@@ -210,8 +200,19 @@ fun HomeScreenNew(
         else null
     } else null
 
+    // Nunca durante um pedido ativo: a pergunta é sobre crises que já passaram.
+    // postCrisisFollowUpOpen segura o card na lista depois da última resposta (a fila já
+    // esvaziou), para mostrar a orientação da etapa 2.
+    var postCrisisFollowUpOpen by rememberSaveable { mutableStateOf(false) }
+    val showPostCrisisCard = !emergencyState.hasActiveEmergency &&
+        (emergencyState.pendingPostCrisis.isNotEmpty() || postCrisisFollowUpOpen)
+    val lastActTimestamp = actState.latestResult?.timestamp
+    val actDue = lastActTimestamp == null ||
+        (System.currentTimeMillis() - lastActTimestamp) >= com.afilaxy.domain.model.PostCrisisFollowUp.ACT_VALIDITY_MS
+
     var nextItemIndex = 1 // 0 = HomeWelcomeCard
     if (hasRiskWidget) nextItemIndex++
+    if (showPostCrisisCard) nextItemIndex++
     val checkInItemIndex = checkInType?.let { val i = nextItemIndex; nextItemIndex++; i }
     val emergencyItemIndex = nextItemIndex.also { nextItemIndex++ }
     val helperItemIndex = nextItemIndex.also { nextItemIndex++ }
@@ -279,6 +280,8 @@ fun HomeScreenNew(
                 userName = authState.user?.displayName ?: authState.user?.name ?: "Usuário",
                 weeklyCount = weeklyCount,
                 totalEmergencies = totalEmergencies,
+                onNavigateToAct = onNavigateToAct,
+                onNavigateToHealthReport = onNavigateToHealthReport,
                 // Botões de log visíveis apenas em builds de debug — ocultos em produção
             )
         }
@@ -293,6 +296,24 @@ fun HomeScreenNew(
                     longitude = riskLng,
                     crises7d = weeklyCount,
                     crises30d = totalEmergencies
+                )
+            }
+        }
+
+        // Acompanhamento pós-crise — card (não diálogo) para nunca bloquear o "Solicitar Ajuda".
+        // O item continua na lista depois da última resposta para mostrar a orientação.
+        if (showPostCrisisCard) {
+            item(key = "post_crisis") {
+                PostCrisisCard(
+                    pending = emergencyState.pendingPostCrisis,
+                    actDue = actDue,
+                    onAnswer = { id, visited -> viewModel.registerPostCrisisEmergencyVisit(id, visited) },
+                    onDecline = { id -> viewModel.declinePostCrisisEmergencyVisit(id) },
+                    onJoinWaitlist = { id -> viewModel.registerConsultationInterest("post_crisis_card", id) },
+                    onNavigateToAct = onNavigateToAct,
+                    onNavigateToHealthReport = onNavigateToHealthReport,
+                    onFollowUpOpen = { postCrisisFollowUpOpen = true },
+                    onClose = { postCrisisFollowUpOpen = false }
                 )
             }
         }
@@ -333,11 +354,8 @@ fun HomeScreenNew(
         }
 
         // Lembrete do ACT — aparece se nunca foi feito, ou se o último resultado
-        // tem 28+ dias (janela retrospectiva do instrumento é de 4 semanas).
+        // tem 28+ dias (janela retrospectiva do instrumento é de 4 semanas; actDue acima).
         // Fica depois do Modo Ajudante: os índices do tour guiado vão só até ele.
-        val lastActTimestamp = actState.latestResult?.timestamp
-        val actDue = lastActTimestamp == null ||
-            (System.currentTimeMillis() - lastActTimestamp) >= 28L * 24 * 60 * 60 * 1000
         if (actDue) {
             item {
                 ActReminderCard(onClick = onNavigateToAct)
@@ -423,80 +441,6 @@ fun HomeScreenNew(
                     helperIntended = emergencyState.isHelperMode
                 }) {
                     Text("Cancelar")
-                }
-            }
-        )
-    }
-
-    // Diálogo pós-crise: exibido após 60 min de um pedido de emergência.
-    // Etapa 1: precisou de pronto-socorro/UPA ou internação? A resposta é gravada no
-    // próprio pedido (critério de crise grave da GINA, usado pelo motor de risco).
-    if (showPostCrisisDialog && !postCrisisAskedEmergencyVisit) {
-        val answerEmergencyVisit: (Boolean?) -> Unit = { visited ->
-            if (visited != null) {
-                val emergencyId = prefsRepo.getString("last_emergency_id", null).orEmpty()
-                viewModel.registerPostCrisisEmergencyVisit(emergencyId, visited)
-            }
-            postCrisisAskedEmergencyVisit = true
-        }
-        AlertDialog(
-            onDismissRequest = { answerEmergencyVisit(null) },
-            icon = {
-                Icon(
-                    Icons.Default.Favorite,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = { Text("Que bom que você está bem") },
-            text = {
-                Text("Depois do seu pedido de ajuda, você precisou ir ao pronto-socorro/UPA ou ficou internado?")
-            },
-            confirmButton = {
-                Button(onClick = { answerEmergencyVisit(true) }) { Text("Sim") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { answerEmergencyVisit(null) }) { Text("Prefiro não dizer") }
-                    TextButton(onClick = { answerEmergencyVisit(false) }) { Text("Não") }
-                }
-            }
-        )
-    }
-
-    // Etapa 2: convite para dar continuidade ao tratamento com um especialista.
-    if (showPostCrisisDialog && postCrisisAskedEmergencyVisit) {
-        AlertDialog(
-            onDismissRequest = {
-                showPostCrisisDialog = false
-                prefsRepo.putBoolean("post_crisis_dialog_shown", true)
-            },
-            icon = {
-                Icon(
-                    Icons.Default.Favorite,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = { Text("Continue cuidando de você") },
-            text = {
-                Text("A comunidade Afilaxy estava do seu lado. Quer dar continuidade ao seu tratamento com um especialista?")
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showPostCrisisDialog = false
-                    prefsRepo.putBoolean("post_crisis_dialog_shown", true)
-                    viewModel.registerConsultationInterest("post_crisis_dialog")
-                }) {
-                    Text("Quero agendar uma consulta")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showPostCrisisDialog = false
-                    prefsRepo.putBoolean("post_crisis_dialog_shown", true)
-                }) {
-                    Text("Agora não")
                 }
             }
         )
@@ -613,14 +557,22 @@ fun HomeScreenNew(
 // Componentes privados
 // ---------------------------------------------------------------------------
 
+private const val FREQUENT_CRISES_BODY =
+    "Crises frequentes indicam que a asma pode não estar controlada. Vale conversar com um " +
+        "médico sobre o seu tratamento — o teste e o relatório abaixo ajudam nessa conversa."
+
 @Composable
 private fun HomeWelcomeCard(
     userName: String,
     weeklyCount: Int,
     // Total acumulado de todas as semanas — nunca zera na virada de semana.
     totalEmergencies: Int = -1,
+    onNavigateToAct: () -> Unit = {},
+    onNavigateToHealthReport: () -> Unit = {},
 ) {
-    // Cor do gradiente e mensagens dependem da contagem semanal
+    // Cor do gradiente e mensagens dependem da contagem semanal. A escala só escurece com a
+    // contagem (azul → âmbar → laranja → vermelho → vermelho-escuro): mais pedidos nunca
+    // podem parecer mais "leves". Espelha WeeklyStatusCard.swift.
     val (gradientColors, headline, body) = when (weeklyCount) {
         -1 -> Triple(
             listOf(Color(0xFF1A73E8), Color(0xFF0D47A1)),
@@ -639,21 +591,25 @@ private fun HomeWelcomeCard(
                 "Que isso te inspire a cuidar de você e da sua comunidade."
         )
         2 -> Triple(
-            listOf(Color(0xFFC62828), Color(0xFF7B1A1A)),
-            "2º pedido de ajuda esta semana.",
-            "Você não está sozinho. A comunidade Afilaxy está aqui — continue se cuidando."
+            listOf(Color(0xFFE65100), Color(0xFFBF360C)),
+            "2 pedidos de ajuda esta semana.",
+            "Você não está só. Se as crises estão ficando frequentes, observe o que pode " +
+                "estar desencadeando e mantenha a bombinha por perto."
         )
         3 -> Triple(
-            listOf(Color(0xFF4A0000), Color(0xFF1A0000)),
-            "Você já pediu ajuda $weeklyCount vezes esta semana.",
-            "Você não está sozinho. A comunidade Afilaxy está aqui — continue se cuidando."
+            listOf(Color(0xFFC62828), Color(0xFF8E0000)),
+            "Você já pediu ajuda 3 vezes esta semana.",
+            FREQUENT_CRISES_BODY
         )
         else -> Triple(
-            listOf(Color(0xFF6A0DAD), Color(0xFF3D0066)),
+            listOf(Color(0xFF8E0000), Color(0xFF3E0000)),
             "Você já pediu ajuda $weeklyCount vezes esta semana.",
-            "Você não está sozinho. A comunidade Afilaxy está aqui — continue se cuidando."
+            FREQUENT_CRISES_BODY
         )
     }
+    // Pelo GINA, sintomas ou uso do resgate mais de 2 vezes por semana já indicam asma não
+    // controlada. A partir de 3 pedidos, o card troca o acolhimento por um alerta com ação.
+    val showControlAlert = weeklyCount >= 3
 
     Box(
         modifier = Modifier
@@ -719,6 +675,27 @@ private fun HomeWelcomeCard(
                             color = Color.White.copy(alpha = 0.9f),
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
+                    }
+                }
+                if (showControlAlert) {
+                    Column(
+                        modifier = Modifier.padding(top = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onNavigateToAct,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White,
+                                contentColor = gradientColors.last()
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Fazer o Teste de Controle da Asma", fontWeight = FontWeight.SemiBold) }
+                        OutlinedButton(
+                            onClick = onNavigateToHealthReport,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Gerar relatório para o médico") }
                     }
                 }
             }
