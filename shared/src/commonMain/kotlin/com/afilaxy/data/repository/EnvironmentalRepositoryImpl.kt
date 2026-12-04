@@ -291,7 +291,7 @@ class EnvironmentalRepositoryImpl(
                     .document(userId)
                     .collection("snapshots")
                     .document(today.toString())
-                    .set(mapOf(
+                    .set(mapOf<String, Any?>(
                         "userId" to userId,
                         "date" to today.toString(),
                         "score" to riskScore.score,
@@ -300,9 +300,12 @@ class EnvironmentalRepositoryImpl(
                         "crises30d" to crises30d,
                         // Rótulo candidato para o modelo supervisionado do roadmap
                         "severeExacerbation12m" to hadSevereExacerbation12m,
-                        "aqi" to (env?.aqi ?: 0),
-                        "temperature" to (env?.temperatureCelsius ?: 0f),
-                        "humidity" to (env?.humidity ?: 0f),
+                        // null quando o clima/ar não carregou. Antes gravava 0, que um modelo lê
+                        // como medição real (AQI 0, 0 °C, 0% de umidade). O export trata os
+                        // snapshots antigos com os três zerados como ausentes.
+                        "aqi" to env?.aqi,
+                        "temperature" to env?.temperatureCelsius,
+                        "humidity" to env?.humidity,
                         "timestamp" to getCurrentTimeMillis()
                     ))
             } catch (e: Exception) {

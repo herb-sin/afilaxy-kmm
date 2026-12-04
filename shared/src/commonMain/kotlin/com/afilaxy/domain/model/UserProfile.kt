@@ -48,9 +48,29 @@ data class UserHealthData(
     val hasSpecialCondition: Boolean = false,
     // Ano de nascimento do paciente — vai para o relatório do médico (idade aproximada).
     // Só o ano, não a data completa (minimização de dados, LGPD). 0 = não informado.
-    // Fica por último porque o Swift chama este construtor com todos os argumentos, em ordem.
-    val birthYear: Int = 0
+    // O Swift chama este construtor com todos os argumentos, em ordem: campos novos vão no fim.
+    val birthYear: Int = 0,
+    // Dados demográficos opcionais para a pesquisa (descrever a amostra e cruzar com dados
+    // regionais). "" = não informado. Exportados só com consentimento de pesquisa 2026-12+.
+    val sex: String = "",      // ProfileSex.FEMALE / MALE / "" (prefiro não informar)
+    val stateUf: String = "",  // sigla da UF, uma de BRAZIL_UFS
+    val city: String = ""      // município onde mora, texto livre (normalizado na exportação)
 )
+
+/** Valores de UserHealthData.sex. */
+object ProfileSex {
+    const val FEMALE = "F"
+    const val MALE = "M"
+}
+
+/** Siglas das 27 UFs, em ordem alfabética (seletor de UF no Perfil). */
+val BRAZIL_UFS: List<String> = listOf(
+    "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA",
+    "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"
+)
+
+/** Tamanho máximo do campo de município. */
+const val MAX_CITY_LENGTH = 60
 
 /** Menor ano de nascimento aceito no perfil. */
 const val MIN_BIRTH_YEAR = 1900

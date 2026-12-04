@@ -1,6 +1,7 @@
 package com.afilaxy.data.repository
 
 import com.afilaxy.domain.model.EmergencyContact
+import com.afilaxy.domain.model.MAX_CITY_LENGTH
 import com.afilaxy.domain.model.UserHealthData
 import com.afilaxy.domain.model.UserProfile
 import com.afilaxy.domain.repository.ProfileRepository
@@ -41,6 +42,9 @@ class ProfileRepositoryImpl(
             val hasLowVision: Boolean = doc.get("healthData.hasLowVision") ?: false
             val hasSpecialCondition: Boolean = doc.get("healthData.hasSpecialCondition") ?: false
             val birthYear: Int = try { doc.get<Long?>("healthData.birthYear")?.toInt() } catch (e: Exception) { null } ?: 0
+            val sex: String = try { doc.get<String?>("healthData.sex") } catch (e: Exception) { null } ?: ""
+            val stateUf: String = try { doc.get<String?>("healthData.stateUf") } catch (e: Exception) { null } ?: ""
+            val city: String = try { doc.get<String?>("healthData.city") } catch (e: Exception) { null } ?: ""
 
             val contactName: String? = doc.get("emergencyContact.name")
             val contactPhone: String? = doc.get("emergencyContact.phone")
@@ -51,7 +55,8 @@ class ProfileRepositoryImpl(
                 hasGerd || hasSleepApnea || hasRhinitis || hasObesity ||
                 hasFoodAllergy || hasNsaidAllergy || hasInhalantAllergy ||
                 severeExacerbations12m > 0 || severeExacerbationsUpdatedAt > 0L || everIcuOrIntubated ||
-                hasWheelchair || hasLowVision || hasSpecialCondition || birthYear > 0
+                hasWheelchair || hasLowVision || hasSpecialCondition || birthYear > 0 ||
+                sex.isNotEmpty() || stateUf.isNotEmpty() || city.isNotEmpty()
             val hasContact = contactName != null || contactPhone != null
 
             Result.success(UserProfile(
@@ -69,7 +74,8 @@ class ProfileRepositoryImpl(
                     everIcuOrIntubated = everIcuOrIntubated,
                     hasWheelchair = hasWheelchair, hasLowVision = hasLowVision,
                     hasSpecialCondition = hasSpecialCondition,
-                    birthYear = birthYear
+                    birthYear = birthYear,
+                    sex = sex, stateUf = stateUf, city = city
                 ) else null,
                 emergencyContact = if (hasContact) EmergencyContact(
                     name = contactName ?: "",
@@ -103,7 +109,10 @@ class ProfileRepositoryImpl(
                     "hasWheelchair" to it.hasWheelchair,
                     "hasLowVision" to it.hasLowVision,
                     "hasSpecialCondition" to it.hasSpecialCondition,
-                    "birthYear" to it.birthYear
+                    "birthYear" to it.birthYear,
+                    "sex" to it.sex,
+                    "stateUf" to it.stateUf,
+                    "city" to it.city.trim().take(MAX_CITY_LENGTH)
                 )
             } ?: emptyMap()
 
@@ -167,7 +176,10 @@ class ProfileRepositoryImpl(
                     "hasWheelchair" to healthData.hasWheelchair,
                     "hasLowVision" to healthData.hasLowVision,
                     "hasSpecialCondition" to healthData.hasSpecialCondition,
-                    "birthYear" to healthData.birthYear
+                    "birthYear" to healthData.birthYear,
+                    "sex" to healthData.sex,
+                    "stateUf" to healthData.stateUf,
+                    "city" to healthData.city.trim().take(MAX_CITY_LENGTH)
                 )
             )
             firestore.collection("users").document(userId).set(data, merge = true)

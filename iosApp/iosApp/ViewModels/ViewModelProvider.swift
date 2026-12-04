@@ -236,6 +236,7 @@ struct EveningCheckInAnswers {
     let rescueInhalerUses: Int32
     let daytimeBreathingEase: Bool
     let activityAsPlanned: Bool
+    var dailyMedication: String? = nil // opcional; a resposta rápida não pergunta
 }
 
 class CheckInViewModelWrapper: ObservableObject {
@@ -273,7 +274,8 @@ class CheckInViewModelWrapper: ObservableObject {
     func submitEvening(_ answers: EveningCheckInAnswers) {
         viewModel?.submitEveningCheckIn(
             selfCareGood: answers.selfCareGood, rescueInhalerUses: answers.rescueInhalerUses,
-            daytimeBreathingEase: answers.daytimeBreathingEase, activityAsPlanned: answers.activityAsPlanned
+            daytimeBreathingEase: answers.daytimeBreathingEase, activityAsPlanned: answers.activityAsPlanned,
+            dailyMedication: answers.dailyMedication
         )
     }
 

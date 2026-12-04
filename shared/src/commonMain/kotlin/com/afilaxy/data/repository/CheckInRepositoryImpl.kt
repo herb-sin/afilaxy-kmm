@@ -28,9 +28,11 @@ class CheckInRepositoryImpl(
          *  - 3: lembrete matinal todo dia nas duas plataformas, mas a tela matinal ainda
          *    mostrava, antes das perguntas, "⚠️ Qualidade do ar baixa hoje: N/100" quando
          *    riskScore >= 45 (N era o índice de risco, não a qualidade do ar);
-         *  - 4: tela matinal sem esse aviso.
+         *  - 4: tela matinal sem esse aviso;
+         *  - 5: check-in noturno ganha a pergunta opcional de remédios de uso diário
+         *    (dailyMedication). As respostas das outras perguntas não mudaram.
          */
-        const val CHECKIN_FORM_VERSION = 4
+        const val CHECKIN_FORM_VERSION = 5
     }
 
     override suspend fun saveCheckIn(response: CheckInResponse): Result<Unit> {
@@ -49,6 +51,7 @@ class CheckInRepositoryImpl(
                 "morningEnergyGood" to response.morningEnergyGood,
                 "selfCareGood" to response.selfCareGood,
                 "rescueInhalerUses" to response.rescueInhalerUses,
+                "dailyMedication" to response.dailyMedication,
                 "nighttimeAwakening" to response.nighttimeAwakening,
                 "daytimeBreathingEase" to response.daytimeBreathingEase,
                 "activityAsPlanned" to response.activityAsPlanned,
@@ -100,6 +103,7 @@ class CheckInRepositoryImpl(
                     morningEnergyGood = doc.get("morningEnergyGood"),
                     selfCareGood = doc.get("selfCareGood"),
                     rescueInhalerUses = doc.get("rescueInhalerUses"),
+                    dailyMedication = doc.get("dailyMedication"),
                     nighttimeAwakening = doc.get("nighttimeAwakening"),
                     daytimeBreathingEase = doc.get("daytimeBreathingEase"),
                     activityAsPlanned = doc.get("activityAsPlanned")
@@ -134,6 +138,7 @@ class CheckInRepositoryImpl(
                         morningEnergyGood = doc.get("morningEnergyGood"),
                         selfCareGood = doc.get("selfCareGood"),
                         rescueInhalerUses = doc.get("rescueInhalerUses"),
+                        dailyMedication = doc.get("dailyMedication"),
                         nighttimeAwakening = doc.get("nighttimeAwakening"),
                         daytimeBreathingEase = doc.get("daytimeBreathingEase"),
                         activityAsPlanned = doc.get("activityAsPlanned")

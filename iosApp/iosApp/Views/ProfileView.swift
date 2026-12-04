@@ -30,6 +30,9 @@ struct ProfileView: View {
     @State private var severeUpdatedAt: Int64 = 0
     @State private var everIcu = false
     @State private var birthYear = "" // só dígitos; "" = não informado
+    @State private var sex = ""       // ProfileSex.FEMALE / MALE; "" = não informado
+    @State private var stateUf = ""   // sigla da UF; "" = não informado
+    @State private var city = ""
     @State private var showPhotoComingSoon = false
 
     var body: some View {
@@ -131,6 +134,7 @@ struct ProfileView: View {
                 severeCount: $severeCount, severeTouched: $severeTouched,
                 severeUpdatedAt: severeUpdatedAt, everIcu: $everIcu,
                 birthYear: $birthYear,
+                sex: $sex, stateUf: $stateUf, city: $city,
                 onSave: saveProfile
             )
         }
@@ -262,6 +266,9 @@ struct ProfileView: View {
         everIcu = profile.healthData?.everIcuOrIntubated ?? false
         let year = Int(profile.healthData?.birthYear ?? 0)
         birthYear = year > 0 ? String(year) : ""
+        sex = profile.healthData?.sex ?? ""
+        stateUf = profile.healthData?.stateUf ?? ""
+        city = profile.healthData?.city ?? ""
     }
 
     private func saveProfile() {
@@ -299,7 +306,8 @@ struct ProfileView: View {
                     everIcuOrIntubated: everIcu,
                     hasWheelchair: hasWheelchair, hasLowVision: hasLowVision,
                     hasSpecialCondition: hasSpecialCondition,
-                    birthYear: Int32(Int(birthYear) ?? 0)
+                    birthYear: Int32(Int(birthYear) ?? 0),
+                    sex: sex, stateUf: stateUf, city: city
                 ),
                 emergencyContact: EmergencyContact(
                     name: emergencyName, phone: emergencyPhone, relationship: emergencyRelationship
@@ -325,7 +333,8 @@ struct ProfileView: View {
                     everIcuOrIntubated: everIcu,
                     hasWheelchair: hasWheelchair, hasLowVision: hasLowVision,
                     hasSpecialCondition: hasSpecialCondition,
-                    birthYear: Int32(Int(birthYear) ?? 0)
+                    birthYear: Int32(Int(birthYear) ?? 0),
+                    sex: sex, stateUf: stateUf, city: city
                 ),
                 emergencyContact: EmergencyContact(
                     name: emergencyName, phone: emergencyPhone, relationship: emergencyRelationship
@@ -428,6 +437,9 @@ struct EditProfileSheet: View {
     let severeUpdatedAt: Int64
     @Binding var everIcu: Bool
     @Binding var birthYear: String
+    @Binding var sex: String
+    @Binding var stateUf: String
+    @Binding var city: String
     let onSave: () -> Void
 
     private var currentYear: Int { Calendar.current.component(.year, from: Date()) }
@@ -492,6 +504,7 @@ struct EditProfileSheet: View {
                                 .font(.caption2)
                                 .foregroundColor(.red)
                         }
+                        DemographicsFields(sex: $sex, stateUf: $stateUf, city: $city)
                     }
 
                     EditProfileSection(icon: "cross.case.fill", title: "Comorbidades (opcional)") {
@@ -596,6 +609,41 @@ struct EditProfileSheet: View {
 }
 
 // MARK: - EditProfileSection (card com ícone em badge circular)
+
+/// Sexo, UF e município (opcionais). Igual ao bloco do Android (ProfileScreenNew).
+/// Só entram na pesquisa com o consentimento 2026-12 ou posterior.
+struct DemographicsFields: View {
+    @Binding var sex: String
+    @Binding var stateUf: String
+    @Binding var city: String
+
+    /// Limita o tamanho do município (MAX_CITY_LENGTH no shared).
+    private var cityBinding: Binding<String> {
+        Binding(get: { city }, set: { city = String($0.prefix(Int(UserProfileKt.MAX_CITY_LENGTH))) })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("Sexo (opcional)", selection: $sex) {
+                Text("Prefiro não informar").tag("")
+                Text("Feminino").tag(ProfileSex.shared.FEMALE)
+                Text("Masculino").tag(ProfileSex.shared.MALE)
+            }
+            .pickerStyle(.menu)
+            Picker("UF onde mora (opcional)", selection: $stateUf) {
+                Text("Não informar").tag("")
+                ForEach(UserProfileKt.BRAZIL_UFS, id: \.self) { uf in
+                    Text(uf).tag(uf)
+                }
+            }
+            .pickerStyle(.menu)
+            FloatingLabelField(label: "Município onde mora (opcional)", text: cityBinding)
+            Text("Usados em pesquisa só se você ativar a opção de pesquisa científica. Nunca aparecem para outros usuários.")
+                .font(.caption2)
+                .foregroundColor(.secondary)
+        }
+    }
+}
 
 struct EditProfileSection<Content: View>: View {
     let icon: String
