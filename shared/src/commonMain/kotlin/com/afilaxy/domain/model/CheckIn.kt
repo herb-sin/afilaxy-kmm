@@ -2,6 +2,13 @@ package com.afilaxy.domain.model
 
 import kotlinx.serialization.Serializable
 
+/** Respostas possíveis para CheckInResponse.dailyMedication. */
+object DailyMedication {
+    const val TAKEN = "taken"       // "Sim"
+    const val MISSED = "missed"     // "Não"
+    const val NOT_USED = "not_used" // "Não uso remédio diário"
+}
+
 /** Tipos de check-in disponíveis. */
 enum class CheckInType { MORNING, EVENING }
 
@@ -27,6 +34,11 @@ data class CheckInResponse(
     // que olha para o dia inteiro já vivido). Usado pelo motor de risco para aproximar o
     // critério da GINA de uso de resgate >2x/semana. Null = pergunta não respondida/não exibida.
     val rescueInhalerUses: Int? = null,
+
+    // Autorrelato opcional (check-in noturno, formVersion >= 5) — "Tomei hoje os remédios que
+    // uso todos os dias?": DailyMedication.TAKEN / MISSED / NOT_USED, ou null se não respondeu.
+    // Aproxima a adesão ao tratamento de manutenção sem mencionar asma na pergunta.
+    val dailyMedication: String? = null,
 
     // ── Sinais adicionais de bem-estar, usados pelo motor de risco para aproximar outros
     // critérios do Controle da GINA (despertar noturno, sintomas diurnos, limitação de

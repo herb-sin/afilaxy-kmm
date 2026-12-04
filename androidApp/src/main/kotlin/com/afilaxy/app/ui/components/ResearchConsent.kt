@@ -33,9 +33,11 @@ object ResearchConsent {
      * ACCEPTED_CONSENT_VERSIONS (scripts/export_ml_dataset.py).
      *  - 2026-11: texto inicial;
      *  - 2026-11b: mesmos dados e finalidade, com o porquê de participar e a garantia de que
-     *    recusar não muda o acesso ao app.
+     *    recusar não muda o acesso ao app;
+     *  - 2026-12: acrescenta "sexo e município onde mora" à lista de dados (campos opcionais
+     *    do Perfil). O export só lê esses campos de quem aceitou esta versão ou posterior.
      */
-    const val VERSION = "2026-11b"
+    const val VERSION = "2026-12"
 
     const val TITLE = "Pesquisa científica (opcional)"
     const val DESCRIPTION = "Ao ativar esta opção, você ajuda o Afilaxy a tornar a previsão de " +
@@ -45,7 +47,7 @@ object ResearchConsent {
         "exata (no máximo a região, num raio de cerca de 1 km).\n\n" +
         "Autorizo o uso, em pesquisas sobre asma e no desenvolvimento de modelos de previsão de " +
         "crises, dos meus check-ins, testes de controle da asma (ACT), índices de risco, pedidos " +
-        "de ajuda, ano de nascimento e perfil de saúde.\n\n" +
+        "de ajuda, ano de nascimento, sexo, município onde moro e perfil de saúde.\n\n" +
         "Participar ou não não muda nada no seu acesso ao app, e você pode revogar quando quiser."
 
     private fun userDoc() = FirebaseAuth.getInstance().currentUser?.uid?.let {

@@ -34,10 +34,14 @@ service cloud.firestore {
         && isValidString(request.resource.data.email, 5, 100)
         // Papéis só via Admin SDK — os apps nunca gravam estes campos
         && !('role' in request.resource.data)
+        // Marca de conta de teste: só o Admin SDK grava (scripts/mark_test_account.py)
+        && !('testAccount' in request.resource.data)
         && (!('isHealthProfessional' in request.resource.data) || request.resource.data.isHealthProfessional == false);
       allow update: if isOwner(userId)
         && (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)
         && (!('isHealthProfessional' in request.resource.data) || request.resource.data.isHealthProfessional == resource.data.isHealthProfessional)
+        // O app não cria, apaga nem altera a marca de conta de teste
+        && request.resource.data.get('testAccount', false) == resource.data.get('testAccount', false)
         // Consentimento de pesquisa (opt-in, revogável): o script de exportação filtra por este campo
         && (!('researchConsent' in request.resource.data) || request.resource.data.researchConsent is bool);
       // Account deletion must go through a Cloud Function (cascade cleanup of emergencies, FCM tokens etc.)

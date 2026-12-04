@@ -152,7 +152,8 @@ class CheckInViewModel(
         selfCareGood: Boolean,
         rescueInhalerUses: Int,
         daytimeBreathingEase: Boolean,
-        activityAsPlanned: Boolean
+        activityAsPlanned: Boolean,
+        dailyMedication: String? // opcional: DailyMedication.*, null = não respondeu
     ) {
         val userId = authRepository.getCurrentUserId() ?: return
         val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
@@ -166,6 +167,7 @@ class CheckInViewModel(
                 timestamp = getCurrentTimeMillis(),
                 selfCareGood = selfCareGood,
                 rescueInhalerUses = rescueInhalerUses,
+                dailyMedication = dailyMedication,
                 daytimeBreathingEase = daytimeBreathingEase,
                 activityAsPlanned = activityAsPlanned,
                 riskScore = _state.value.riskScore,

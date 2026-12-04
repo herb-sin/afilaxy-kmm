@@ -30,8 +30,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.afilaxy.app.ui.components.ResearchConsentSwitchRow
 import com.afilaxy.app.ui.theme.ThemeState
+import com.afilaxy.domain.model.BRAZIL_UFS
 import com.afilaxy.domain.model.EmergencyContact
 import com.afilaxy.domain.model.EmergencyHistory
+import com.afilaxy.domain.model.MAX_CITY_LENGTH
+import com.afilaxy.domain.model.ProfileSex
 import com.afilaxy.domain.model.UserHealthData
 import com.afilaxy.domain.model.UserProfile
 import com.afilaxy.presentation.history.HistoryViewModel
@@ -83,6 +86,9 @@ fun ProfileScreenNew(
     var editSevereTouched       by remember { mutableStateOf(false) }
     var editEverIcu             by remember { mutableStateOf(false) }
     var editBirthYear           by remember { mutableStateOf("") } // só dígitos; "" = não informado
+    var editSex                 by remember { mutableStateOf("") } // ProfileSex.*; "" = não informado
+    var editStateUf             by remember { mutableStateOf("") } // sigla da UF; "" = não informado
+    var editCity                by remember { mutableStateOf("") }
 
     // Preenche campos quando o perfil chega pela primeira vez
     LaunchedEffect(profile) {
@@ -108,6 +114,9 @@ fun ProfileScreenNew(
             editSevereTouched       = false
             editEverIcu             = profile.healthData?.everIcuOrIntubated ?: false
             editBirthYear           = profile.healthData?.birthYear?.takeIf { it > 0 }?.toString() ?: ""
+            editSex                 = profile.healthData?.sex ?: ""
+            editStateUf             = profile.healthData?.stateUf ?: ""
+            editCity                = profile.healthData?.city ?: ""
         }
     }
 
@@ -315,6 +324,9 @@ fun ProfileScreenNew(
                 severeTouched = editSevereTouched,
                 everIcu = editEverIcu,      onEverIcuChange = { editEverIcu = it },
                 birthYear = editBirthYear,  onBirthYearChange = { editBirthYear = it },
+                sex = editSex,              onSexChange = { editSex = it },
+                stateUf = editStateUf,      onStateUfChange = { editStateUf = it },
+                city = editCity,            onCityChange = { editCity = it },
                 isSaving = state.isSaving,
                 onSave = {
                     val current = profile ?: return@EditProfileSheetContent
@@ -346,7 +358,10 @@ fun ProfileScreenNew(
                                 hasWheelchair = editHasWheelchair,
                                 hasLowVision  = editHasLowVision,
                                 hasSpecialCondition = editHasSpecialCondition,
-                                birthYear = editBirthYear.toIntOrNull() ?: 0
+                                birthYear = editBirthYear.toIntOrNull() ?: 0,
+                                sex = editSex,
+                                stateUf = editStateUf,
+                                city = editCity
                             ),
                             emergencyContact = EmergencyContact(
                                 name         = editEmergName,
@@ -540,6 +555,9 @@ private fun EditProfileSheetContent(
     severeTouched: Boolean,
     everIcu: Boolean,             onEverIcuChange: (Boolean) -> Unit,
     birthYear: String,            onBirthYearChange: (String) -> Unit,
+    sex: String,                  onSexChange: (String) -> Unit,
+    stateUf: String,              onStateUfChange: (String) -> Unit,
+    city: String,                 onCityChange: (String) -> Unit,
     isSaving: Boolean,
     onSave: () -> Unit
 ) {
@@ -617,6 +635,11 @@ private fun EditProfileSheetContent(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
+                DemographicsFields(
+                    sex = sex, onSexChange = onSexChange,
+                    stateUf = stateUf, onStateUfChange = onStateUfChange,
+                    city = city, onCityChange = onCityChange
+                )
             }
         }
         // Seção 2b: Comorbidades (autodeclaradas, sem verificação clínica — alimenta o motor de risco)
@@ -1052,6 +1075,67 @@ private fun ProfileInfoBox(text: String) {
 }
 
 // ── ProfileTextField ─────────────────────────────────────────────────────────────
+
+// Sexo, UF e município (opcionais). Igual ao DemographicsFields do iOS (ProfileView.swift).
+// Só entram na pesquisa com o consentimento 2026-12 ou posterior.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DemographicsFields(
+    sex: String,     onSexChange: (String) -> Unit,
+    stateUf: String, onStateUfChange: (String) -> Unit,
+    city: String,    onCityChange: (String) -> Unit
+) {
+    Text(
+        "Sexo (opcional)",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            ProfileSex.FEMALE to "Feminino",
+            ProfileSex.MALE to "Masculino",
+            "" to "Não informar"
+        ).forEach { (value, label) ->
+            FilterChip(
+                selected = sex == value,
+                onClick = { onSexChange(value) },
+                label = { Text(label) }
+            )
+        }
+    }
+
+    var ufMenuOpen by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = ufMenuOpen, onExpandedChange = { ufMenuOpen = it }) {
+        OutlinedTextField(
+            value = stateUf.ifEmpty { "Não informar" },
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("UF onde mora (opcional)") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ufMenuOpen) },
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+        )
+        ExposedDropdownMenu(expanded = ufMenuOpen, onDismissRequest = { ufMenuOpen = false }) {
+            (listOf("") + BRAZIL_UFS).forEach { uf ->
+                DropdownMenuItem(
+                    text = { Text(uf.ifEmpty { "Não informar" }) },
+                    onClick = { onStateUfChange(uf); ufMenuOpen = false }
+                )
+            }
+        }
+    }
+
+    ProfileTextField(
+        label = "Município onde mora (opcional)",
+        value = city,
+        onValueChange = { onCityChange(it.take(MAX_CITY_LENGTH)) }
+    )
+    Text(
+        "Usados em pesquisa só se você ativar a opção de pesquisa científica. Nunca aparecem para outros usuários.",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
 
 @Composable
 private fun ProfileTextField(

@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.afilaxy.domain.model.CheckInType
+import com.afilaxy.domain.model.DailyMedication
 import com.afilaxy.domain.model.HealthSnapshot
 import com.afilaxy.presentation.checkin.CheckInViewModel
 import org.koin.androidx.compose.koinViewModel
@@ -54,7 +55,8 @@ fun CheckInScreen(
                 CheckInType.EVENING -> viewModel.submitEveningCheckIn(
                     selfCareGood = true,
                     rescueInhalerUses = 0,
-                    daytimeBreathingEase = true, activityAsPlanned = true
+                    daytimeBreathingEase = true, activityAsPlanned = true,
+                    dailyMedication = null // a resposta rápida não pergunta sobre remédios
                 )
             }
         }
@@ -84,8 +86,8 @@ fun CheckInScreen(
                 healthAvailable = state.healthAvailable,
                 healthPermissionsGranted = state.healthPermissionsGranted,
                 onHealthPermissionGranted = { viewModel.reloadHealthSnapshot() },
-                onSubmit = { selfCare, rescue, breathing, activity ->
-                    viewModel.submitEveningCheckIn(selfCare, rescue, breathing, activity)
+                onSubmit = { selfCare, rescue, breathing, activity, medication ->
+                    viewModel.submitEveningCheckIn(selfCare, rescue, breathing, activity, medication)
                 }
             )
         }
@@ -234,7 +236,8 @@ private fun EveningCheckInContent(
     onHealthPermissionGranted: () -> Unit,
     onSubmit: (
         selfCareGood: Boolean, rescueInhalerUses: Int,
-        daytimeBreathingEase: Boolean, activityAsPlanned: Boolean
+        daytimeBreathingEase: Boolean, activityAsPlanned: Boolean,
+        dailyMedication: String?
     ) -> Unit
 ) {
     // Sem resposta pré-marcada (null), inclusive na bombinha: antes o padrão era "Sim" e
@@ -243,6 +246,7 @@ private fun EveningCheckInContent(
     var rescueInhalerUses by remember { mutableStateOf<Int?>(null) }
     var daytimeBreathingEase by remember { mutableStateOf<Boolean?>(null) } // "Respirei com facilidade ao longo do dia?"
     var activityAsPlanned by remember { mutableStateOf<Boolean?>(null) }    // "Consegui fazer tudo que tinha planejado hoje?"
+    var dailyMedication by remember { mutableStateOf<String?>(null) }       // opcional, fora do canSubmit
 
     val canSubmit = selfCareGood != null && rescueInhalerUses != null &&
         daytimeBreathingEase != null && activityAsPlanned != null
@@ -315,6 +319,13 @@ private fun EveningCheckInContent(
                 onChange = { rescueInhalerUses = it }
             )
 
+            Spacer(Modifier.height(12.dp))
+
+            DailyMedicationCard(
+                value = dailyMedication,
+                onChange = { dailyMedication = it }
+            )
+
             Spacer(Modifier.height(24.dp))
 
             Button(
@@ -323,7 +334,7 @@ private fun EveningCheckInContent(
                     val rescue = rescueInhalerUses ?: return@Button
                     val breathing = daytimeBreathingEase ?: return@Button
                     val activity = activityAsPlanned ?: return@Button
-                    onSubmit(selfCare, rescue, breathing, activity)
+                    onSubmit(selfCare, rescue, breathing, activity, dailyMedication)
                 },
                 enabled = canSubmit,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -408,6 +419,63 @@ private fun RescueInhalerUsesCard(
                                 label,
                                 color = if (selected) EVENING_ACCENT else Color.White,
                                 fontWeight = FontWeight.Bold, fontSize = 15.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ── Remédios de uso diário (opcional, só no check-in noturno) ────────────────
+// Aproxima a adesão ao tratamento de manutenção para a pesquisa (formVersion 5). Não entra
+// no canSubmit: quem não quiser responder confirma o check-in do mesmo jeito (grava null).
+
+@Composable
+private fun DailyMedicationCard(
+    value: String?, // null = não respondido
+    onChange: (String?) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.12f)),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "Tomei hoje os remédios que uso todos os dias (opcional)",
+                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    DailyMedication.TAKEN to "Sim",
+                    DailyMedication.MISSED to "Não",
+                    DailyMedication.NOT_USED to "Não uso"
+                ).forEach { (option, label) ->
+                    val selected = value == option
+                    Surface(
+                        // Tocar de novo na opção marcada desfaz a resposta (volta a "não respondido").
+                        onClick = { onChange(if (selected) null else option) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) Color.White else Color.White.copy(alpha = 0.12f),
+                        border = androidx.compose.foundation.BorderStroke(
+                            width = if (selected) 0.dp else 1.dp,
+                            color = Color.White.copy(alpha = 0.3f)
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                label,
+                                color = if (selected) EVENING_ACCENT else Color.White,
+                                fontWeight = FontWeight.Bold, fontSize = 14.sp
                             )
                         }
                     }

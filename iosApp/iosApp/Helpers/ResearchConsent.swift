@@ -14,7 +14,8 @@ enum ResearchConsent {
     /// Muda sempre que o texto abaixo mudar, para saber qual texto cada pessoa aceitou; se
     /// mudar de sentido, o consentimento antigo não cobre o novo. Histórico das versões em
     /// ResearchConsent.kt; acrescente a nova em ACCEPTED_CONSENT_VERSIONS (export_ml_dataset.py).
-    static let version = "2026-11b"
+    /// 2026-12: acrescenta "sexo e município onde moro" à lista de dados.
+    static let version = "2026-12"
 
     static let title = "Pesquisa científica (opcional)"
     static let summary = "Ao ativar esta opção, você ajuda o Afilaxy a tornar a previsão de "
@@ -24,7 +25,7 @@ enum ResearchConsent {
         + "exata (no máximo a região, num raio de cerca de 1 km).\n\n"
         + "Autorizo o uso, em pesquisas sobre asma e no desenvolvimento de modelos de previsão de "
         + "crises, dos meus check-ins, testes de controle da asma (ACT), índices de risco, pedidos "
-        + "de ajuda, ano de nascimento e perfil de saúde.\n\n"
+        + "de ajuda, ano de nascimento, sexo, município onde moro e perfil de saúde.\n\n"
         + "Participar ou não não muda nada no seu acesso ao app, e você pode revogar quando quiser."
 
     private static var userDoc: DocumentReference? {

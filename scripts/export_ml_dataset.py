@@ -8,6 +8,10 @@ Regras aplicadas (não desligue sem rever a base legal — LGPD art. 11, I):
     exportações. Exportações já feitas e modelos já treinados não mudam sozinhos.
   - Quem não tem mais conta de login fica de fora, mesmo que ainda haja dados no
     Firestore (conta excluída pelo console; ver find_orphan_data.py).
+  - Contas marcadas como teste (users/{uid}.testAccount, ver mark_test_account.py)
+    ficam de fora com tudo o que gravaram.
+  - Sexo, UF e município só saem de quem aceitou um texto que os cita
+    (DEMOGRAPHIC_CONSENT_VERSIONS); para os demais, essas colunas ficam vazias.
   - Os dados de quem não consentiu nem chegam a ser lidos.
   - O userId vira um código (HMAC-SHA256 com salt secreto). Isso é pseudonimização,
     não anonimização: o CSV continua sendo dado pessoal de saúde. Guarde-o com o
@@ -72,7 +76,12 @@ DEFAULT_SINCE = "2026-11-13"
 # só acrescente a nova versão aqui depois de conferir que ela cobre estes dados.
 # 2026-11b só acrescentou o porquê de participar e a garantia de que recusar não muda o
 # acesso: mesmos dados, mesma finalidade.
-ACCEPTED_CONSENT_VERSIONS = {"2026-11", "2026-11b"}
+# 2026-12 acrescentou à lista "sexo e município onde mora" (ver DEMOGRAPHIC_CONSENT_VERSIONS).
+ACCEPTED_CONSENT_VERSIONS = {"2026-11", "2026-11b", "2026-12"}
+
+# Versões cujo texto cita sexo e município. Quem aceitou uma versão anterior continua
+# participando, mas sem essas três colunas — até aceitar o texto novo.
+DEMOGRAPHIC_CONSENT_VERSIONS = {"2026-12"}
 
 # Versão mínima do formulário de check-in (CheckInRepositoryImpl.CHECKIN_FORM_VERSION).
 # 2 ainda tinha, no Android, o lembrete matinal só em dias de risco >= 45 (resposta da
@@ -82,6 +91,9 @@ ACCEPTED_CONSENT_VERSIONS = {"2026-11", "2026-11b"}
 # respostas para pior. Como o aviso dependia só do riskScore (exportado em cada check-in),
 # dá para controlar na análise: morning com formVersion == 3 e riskScore >= 45 viu o aviso.
 # A versão 4 tirou o aviso.
+# A versão 5 acrescentou ao check-in noturno a pergunta opcional "Tomei hoje os remédios que
+# uso todos os dias" (dailyMedication: taken / missed / not_used; vazio = não respondeu ou
+# versão anterior). As outras respostas não mudaram, então 3 e 4 continuam aceitas.
 MIN_CHECKIN_FORM_VERSION = 3
 
 # Grade da região dos pedidos de ajuda: 0,01° ≈ 1,1 km (norte–sul) × ~1,0 km (leste–oeste
@@ -89,7 +101,7 @@ MIN_CHECKIN_FORM_VERSION = 3
 REGION_DECIMALS = 2
 
 PARTICIPANT_FIELDS = [
-    "participant", "birthYear", "consentVersion",
+    "participant", "birthYear", "sex", "stateUf", "city", "consentVersion",
     # Perfil de saúde estruturado (autodeclarado, fatores de risco da GINA). Os campos de
     # texto livre (alergias, medicações, condições, observações) e os de acessibilidade
     # (cadeira de rodas, baixa visão) ficam de fora.
@@ -100,7 +112,7 @@ PARTICIPANT_FIELDS = [
 
 CHECKIN_FIELDS = [
     "participant", "date", "type", "hourOfDay", "dayOfWeek", "monthOfYear",
-    "morningMoodGood", "morningEnergyGood", "selfCareGood", "rescueInhalerUses",
+    "morningMoodGood", "morningEnergyGood", "selfCareGood", "rescueInhalerUses", "dailyMedication",
     "nighttimeAwakening", "daytimeBreathingEase", "activityAsPlanned",
     "riskScore", "aqi", "temperature", "humidity", "formVersion", "platform",
 ]
@@ -171,14 +183,16 @@ def consenting_users(db):
     except ImportError:
         query = db.collection("users").where("researchConsent", "==", True)
 
-    accepted, other_version = [], 0
+    accepted, other_version, test_accounts = [], 0, 0
     for doc in query.stream():
         data = doc.to_dict() or {}
-        if data.get("researchConsentVersion") in ACCEPTED_CONSENT_VERSIONS:
+        if data.get("testAccount") is True:
+            test_accounts += 1
+        elif data.get("researchConsentVersion") in ACCEPTED_CONSENT_VERSIONS:
             accepted.append((doc.id, data))
         else:
             other_version += 1
-    return accepted, other_version
+    return accepted, other_version, test_accounts
 
 
 def drop_deleted_accounts(users):
@@ -194,16 +208,30 @@ def drop_deleted_accounts(users):
     return kept, len(users) - len(kept)
 
 
+def normalize_city(name):
+    """Município em minúsculas, sem acento e com espaços simples, para casar depois com a
+    tabela de municípios do IBGE. Vazio vira None."""
+    import unicodedata
+    text = " ".join(str(name or "").split()).lower()
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return text or None
+
+
 def participant_row(pid, user):
     health = user.get("healthData") or {}
     informed_ms = to_ms(health.get("severeExacerbationsUpdatedAt"))
     birth_year = health.get("birthYear") or None  # 0 = não informado
+    demographics = user.get("researchConsentVersion") in DEMOGRAPHIC_CONSENT_VERSIONS
     flags = ["hasGerd", "hasSleepApnea", "hasRhinitis", "hasObesity",
              "hasFoodAllergy", "hasNsaidAllergy", "hasInhalantAllergy",
              "severeExacerbations12m", "everIcuOrIntubated"]
     return {
         "participant": pid,
         "birthYear": birth_year,
+        # "" no banco = não informado. Só com consentimento que cita estes dados.
+        "sex": (health.get("sex") or None) if demographics else None,
+        "stateUf": (health.get("stateUf") or None) if demographics else None,
+        "city": normalize_city(health.get("city")) if demographics else None,
         "consentVersion": user.get("researchConsentVersion"),
         **{f: health.get(f) for f in flags},
         "severeExacerbationsInformedOn": local_date(informed_ms) if informed_ms else None,
@@ -233,7 +261,13 @@ def export_user(db, uid, pid, since_ms, counts):
         d = doc.to_dict() or {}
         ts = to_ms(d.get("timestamp"))
         if ts and ts >= since_ms:
-            risks.append(pick(d, RISK_FIELDS, participant=pid, date=d.get("date") or local_date(ts)))
+            row = pick(d, RISK_FIELDS, participant=pid, date=d.get("date") or local_date(ts))
+            # Até a correção de dez/2026 o app gravava 0 quando o clima não carregava. Os
+            # três zerados juntos não acontecem de verdade no Brasil: são dado ausente.
+            if row.get("aqi") == 0 and row.get("temperature") == 0 and row.get("humidity") == 0:
+                row["aqi"] = row["temperature"] = row["humidity"] = None
+                counts["risk_env_zero_as_missing"] += 1
+            risks.append(row)
 
     # Só os pedidos em que o participante pediu ajuda. Os que ele atendeu como Helper
     # são dados de saúde de outra pessoa e não entram.
@@ -302,13 +336,14 @@ def main():
     firebase_admin.initialize_app(credentials.Certificate(CREDENTIALS_PATH))
     db = firestore.client()
 
-    users, other_version = consenting_users(db)
+    users, other_version, test_accounts = consenting_users(db)
     users, without_account = drop_deleted_accounts(users)
     print(f"Participantes com consentimento de pesquisa: {len(users)}"
           + (f" (+{other_version} numa versão de texto não aceita, ignorados)" if other_version else "")
+          + (f" (+{test_accounts} contas de teste, ignoradas)" if test_accounts else "")
           + (f" (+{without_account} sem conta de login, ignorados)" if without_account else ""))
 
-    counts = {"checkins_legacy_skipped": 0}
+    counts = {"checkins_legacy_skipped": 0, "risk_env_zero_as_missing": 0}
     participants, checkins, acts, risks, emergencies = [], [], [], [], []
     for uid, user in users:
         pid = pseudonymize(uid, salt)
@@ -330,12 +365,14 @@ def main():
         f"Dados a partir de: {since_dt:%d/%m/%Y}",
         f"Versões de consentimento aceitas: {', '.join(sorted(ACCEPTED_CONSENT_VERSIONS))}",
         f"Participantes: {len(participants)} (ignorados por não terem mais conta de login: "
-        f"{without_account})",
+        f"{without_account}; contas de teste ignoradas: {test_accounts})",
         f"Check-ins: {len(checkins)} (descartados por versão antiga do formulário: "
         f"{counts['checkins_legacy_skipped']})",
         f"ACT: {len(acts)}",
-        f"Retratos diários de risco: {len(risks)}",
-        f"Pedidos de ajuda: {len(emergencies)} (inclui testes, se houver; não há como separá-los)",
+        f"Retratos diários de risco: {len(risks)} (com clima/ar zerado tratado como ausente: "
+        f"{counts['risk_env_zero_as_missing']})",
+        f"Pedidos de ajuda: {len(emergencies)} (sem os das contas de teste; um teste feito numa "
+        "conta não marcada ainda entra)",
         "",
         "Dado pessoal de saúde PSEUDONIMIZADO (não anonimizado). Não publicar nem compartilhar",
         "fora da equipe de pesquisa. Região dos pedidos de ajuda em grade de ~1 km: para",

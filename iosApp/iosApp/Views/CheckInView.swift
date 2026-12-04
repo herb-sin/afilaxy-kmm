@@ -55,11 +55,12 @@ struct CheckInView: View {
                 )
             } else {
                 EveningCheckInContent(
-                    onSubmit: { selfCare, rescue, breathing, activity in
+                    onSubmit: { selfCare, rescue, breathing, activity, medication in
                         wrapper.submitEvening(EveningCheckInAnswers(
                             selfCareGood: selfCare,
                             rescueInhalerUses: Int32(rescue),
-                            daytimeBreathingEase: breathing, activityAsPlanned: activity
+                            daytimeBreathingEase: breathing, activityAsPlanned: activity,
+                            dailyMedication: medication
                         ))
                     }
                 )
@@ -198,7 +199,7 @@ private struct MorningCheckInContent: View {
 // MARK: - Evening Check-in
 
 private struct EveningCheckInContent: View {
-    let onSubmit: (Bool, Int, Bool, Bool) -> Void
+    let onSubmit: (Bool, Int, Bool, Bool, String?) -> Void
 
     // Sem resposta pré-marcada (nil), inclusive na bombinha: antes o padrão era "Sim" e
     // 0 usos, e um toque direto em "Confirmar" gravava um dia bom sem uso de resgate.
@@ -206,6 +207,7 @@ private struct EveningCheckInContent: View {
     @State private var rescueInhalerUses: Int? = nil
     @State private var daytimeBreathingEase: Bool? = nil // "Respirei com facilidade ao longo do dia?"
     @State private var activityAsPlanned: Bool? = nil    // "Consegui fazer tudo que tinha planejado hoje?"
+    @State private var dailyMedication: String? = nil    // opcional, fora do canSubmit
 
     private var canSubmit: Bool {
         selfCareGood != nil && rescueInhalerUses != nil &&
@@ -257,12 +259,16 @@ private struct EveningCheckInContent: View {
 
                     RescueInhalerUsesCard(value: $rescueInhalerUses)
 
+                    Spacer().frame(height: 12)
+
+                    DailyMedicationCard(value: $dailyMedication)
+
                     Spacer().frame(height: 24)
 
                     Button(action: {
                         guard let selfCare = selfCareGood, let rescue = rescueInhalerUses,
                               let breathing = daytimeBreathingEase, let activity = activityAsPlanned else { return }
-                        onSubmit(selfCare, rescue, breathing, activity)
+                        onSubmit(selfCare, rescue, breathing, activity, dailyMedication)
                     }) {
                         Text("Confirmar")
                             .fontWeight(.bold)
@@ -412,6 +418,51 @@ private struct RescueInhalerUsesCard: View {
                     let label = option == 3 ? "3+" : "\(option)"
                     Button(action: { value = option }) {
                         Text(label)
+                            .fontWeight(.bold)
+                            .foregroundColor(selected ? Color(red: 0.1, green: 0.14, blue: 0.49) : .white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(selected ? Color.white : Color.white.opacity(0.12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(Color.white.opacity(0.3), lineWidth: selected ? 0 : 1)
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.12))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+// Remédios de uso diário (opcional, só no check-in noturno). Aproxima a adesão ao tratamento
+// de manutenção para a pesquisa (formVersion 5). Não entra no canSubmit: quem não responder
+// confirma do mesmo jeito (grava nil). Igual ao DailyMedicationCard do Android.
+private struct DailyMedicationCard: View {
+    @Binding var value: String? // nil = não respondido
+
+    private static let options: [(value: String, label: String)] = [
+        (DailyMedication.shared.TAKEN, "Sim"),
+        (DailyMedication.shared.MISSED, "Não"),
+        (DailyMedication.shared.NOT_USED, "Não uso")
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Tomei hoje os remédios que uso todos os dias (opcional)")
+                .foregroundColor(.white)
+                .font(.subheadline.weight(.medium))
+
+            HStack(spacing: 8) {
+                ForEach(Self.options.indices, id: \.self) { i in
+                    let option = Self.options[i]
+                    let selected = value == option.value
+                    // Tocar de novo na opção marcada desfaz a resposta (volta a "não respondido").
+                    Button(action: { value = selected ? nil : option.value }) {
+                        Text(option.label)
                             .fontWeight(.bold)
                             .foregroundColor(selected ? Color(red: 0.1, green: 0.14, blue: 0.49) : .white)
                             .frame(maxWidth: .infinity)
