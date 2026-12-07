@@ -39,14 +39,15 @@ struct CheckInView: View {
 
     var body: some View {
         Group {
-            if wrapper.state?.isLoading == true {
+            // isSubmitting (envio) entra aqui para o iOS seguir como antes: tela de carregamento.
+            if wrapper.state?.isLoading == true || wrapper.state?.isSubmitting == true {
                 CheckInLoadingView()
             } else if wrapper.state?.showCriticalWellbeingCard == true {
                 CriticalWellbeingCardView(
                     onDismiss: { wrapper.dismissCriticalCard(); onDone() }
                 )
             } else if wrapper.state?.alreadyDoneToday == true || wrapper.state?.isSubmitted == true {
-                CheckInDoneView(type: type, onDone: onDone)
+                CheckInDoneView(type: type, savedOffline: wrapper.state?.savedOffline == true, onDone: onDone)
             } else if type == .morning {
                 MorningCheckInContent(
                     onSubmit: { mood, energy, awakening in
@@ -78,6 +79,7 @@ struct CheckInView: View {
             // para o usuário relatar o dia — igual ao Android.
             if quickAnswer == true,
                wrapper.state?.isLoading != true,
+               wrapper.state?.isSubmitting != true,
                wrapper.state?.alreadyDoneToday != true,
                wrapper.state?.isSubmitted != true {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -487,6 +489,7 @@ private struct DailyMedicationCard: View {
 
 private struct CheckInDoneView: View {
     let type: CheckInType
+    let savedOffline: Bool
     let onDone: () -> Void
 
     var body: some View {
@@ -505,6 +508,13 @@ private struct CheckInDoneView: View {
                     .font(.title3)
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
+
+                if savedOffline {
+                    Text("Sem conexão agora: o registro fica salvo no aparelho e é enviado quando a internet voltar.")
+                        .foregroundColor(.white.opacity(0.85))
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                }
 
                 Button(action: onDone) {
                     Text("Voltar")

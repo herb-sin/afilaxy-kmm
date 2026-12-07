@@ -4,6 +4,7 @@ import com.afilaxy.domain.model.CheckInResponse
 import com.afilaxy.domain.model.CheckInType
 import com.afilaxy.domain.model.getCurrentTimeMillis
 import com.afilaxy.domain.repository.CheckInRepository
+import com.afilaxy.util.Logger
 import com.afilaxy.util.platformName
 import dev.gitlive.firebase.auth.FirebaseAuth
 import dev.gitlive.firebase.firestore.FirebaseFirestore
@@ -74,6 +75,7 @@ class CheckInRepositoryImpl(
 
             Result.success(Unit)
         } catch (e: Exception) {
+            Logger.e("CheckInRepository", "Falha ao gravar check-in ${response.type}: ${e.message}", e)
             Result.failure(e)
         }
     }

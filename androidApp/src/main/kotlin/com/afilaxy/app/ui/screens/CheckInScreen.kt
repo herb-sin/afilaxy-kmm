@@ -46,7 +46,9 @@ fun CheckInScreen(
 
     // quickAnswer=true → tudo ok, auto-submit com defaults positivos
     LaunchedEffect(quickAnswer, state.isLoading) {
-        if (quickAnswer == true && !state.isLoading && !state.alreadyDoneToday && !state.isSubmitted) {
+        if (quickAnswer == true && !state.isLoading && !state.isSubmitting &&
+            !state.alreadyDoneToday && !state.isSubmitted
+        ) {
             when (type) {
                 CheckInType.MORNING -> viewModel.submitMorningCheckIn(
                     morningMoodGood = true, morningEnergyGood = true,
@@ -63,7 +65,11 @@ fun CheckInScreen(
     }
 
     LaunchedEffect(state.error) {
-        state.error?.let { snackbarHostState.showSnackbar(it) }
+        // Limpa depois de mostrar: sem isso, o mesmo erro numa segunda tentativa não reaparecia.
+        state.error?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearError()
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -73,12 +79,13 @@ fun CheckInScreen(
                 onDismiss = { viewModel.dismissCriticalCard(); onDone() },
                 onOpenGuide = { viewModel.dismissCriticalCard(); onDone() }
             )
-            state.alreadyDoneToday || state.isSubmitted -> CheckInDone(type, onDone)
+            state.alreadyDoneToday || state.isSubmitted -> CheckInDone(type, state.savedOffline, onDone)
             type == CheckInType.MORNING -> MorningCheckInContent(
                 healthSnapshot = state.healthSnapshot,
                 healthAvailable = state.healthAvailable,
                 healthPermissionsGranted = state.healthPermissionsGranted,
                 onHealthPermissionGranted = { viewModel.reloadHealthSnapshot() },
+                submitting = state.isSubmitting,
                 onSubmit = { mood, energy, awakening -> viewModel.submitMorningCheckIn(mood, energy, awakening) }
             )
             type == CheckInType.EVENING -> EveningCheckInContent(
@@ -86,6 +93,7 @@ fun CheckInScreen(
                 healthAvailable = state.healthAvailable,
                 healthPermissionsGranted = state.healthPermissionsGranted,
                 onHealthPermissionGranted = { viewModel.reloadHealthSnapshot() },
+                submitting = state.isSubmitting,
                 onSubmit = { selfCare, rescue, breathing, activity, medication ->
                     viewModel.submitEveningCheckIn(selfCare, rescue, breathing, activity, medication)
                 }
@@ -106,6 +114,7 @@ private fun MorningCheckInContent(
     healthAvailable: Boolean,
     healthPermissionsGranted: Boolean,
     onHealthPermissionGranted: () -> Unit,
+    submitting: Boolean,
     onSubmit: (morningMoodGood: Boolean, morningEnergyGood: Boolean, nighttimeAwakening: Boolean) -> Unit
 ) {
     // Sem resposta pré-marcada (null): só vale o que o usuário escolher. Antes as respostas
@@ -194,7 +203,7 @@ private fun MorningCheckInContent(
                     val sleep = nighttimeAwakening ?: return@Button
                     onSubmit(mood, energy, sleep)
                 },
-                enabled = canSubmit,
+                enabled = canSubmit && !submitting,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White, contentColor = MORNING_ACCENT,
@@ -203,9 +212,15 @@ private fun MorningCheckInContent(
                 ),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Confirmar", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (submitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = MORNING_ACCENT
+                    )
+                } else {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Confirmar", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
             }
 
             if (!canSubmit) {
@@ -234,6 +249,7 @@ private fun EveningCheckInContent(
     healthAvailable: Boolean,
     healthPermissionsGranted: Boolean,
     onHealthPermissionGranted: () -> Unit,
+    submitting: Boolean,
     onSubmit: (
         selfCareGood: Boolean, rescueInhalerUses: Int,
         daytimeBreathingEase: Boolean, activityAsPlanned: Boolean,
@@ -336,7 +352,7 @@ private fun EveningCheckInContent(
                     val activity = activityAsPlanned ?: return@Button
                     onSubmit(selfCare, rescue, breathing, activity, dailyMedication)
                 },
-                enabled = canSubmit,
+                enabled = canSubmit && !submitting,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
@@ -344,11 +360,17 @@ private fun EveningCheckInContent(
                 ),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text(
-                    "Confirmar",
-                    color = if (canSubmit) EVENING_ACCENT else Color.White.copy(alpha = 0.5f),
-                    fontWeight = FontWeight.Bold, fontSize = 16.sp
-                )
+                if (submitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = EVENING_ACCENT
+                    )
+                } else {
+                    Text(
+                        "Confirmar",
+                        color = if (canSubmit) EVENING_ACCENT else Color.White.copy(alpha = 0.5f),
+                        fontWeight = FontWeight.Bold, fontSize = 16.sp
+                    )
+                }
             }
 
             if (!canSubmit) {
@@ -684,7 +706,7 @@ private fun CriticalWellbeingCard(onDismiss: () -> Unit, onOpenGuide: () -> Unit
 // ── Estados auxiliares ────────────────────────────────────────────────────────
 
 @Composable
-private fun CheckInDone(type: CheckInType, onDone: () -> Unit) {
+private fun CheckInDone(type: CheckInType, savedOffline: Boolean, onDone: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF1B5E20)),
         contentAlignment = Alignment.Center
@@ -698,6 +720,15 @@ private fun CheckInDone(type: CheckInType, onDone: () -> Unit) {
                 color = Color.White, fontSize = 18.sp,
                 textAlign = TextAlign.Center, lineHeight = 26.sp
             )
+            if (savedOffline) {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Sem conexão agora: o registro fica salvo no aparelho e é enviado quando a internet voltar.",
+                    color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
+                    textAlign = TextAlign.Center, lineHeight = 20.sp,
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                )
+            }
             Spacer(Modifier.height(32.dp))
             Button(
                 onClick = onDone,

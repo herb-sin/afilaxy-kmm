@@ -7,13 +7,16 @@ import com.afilaxy.domain.repository.AuthRepository
 import com.afilaxy.domain.repository.CheckInRepository
 import com.afilaxy.domain.repository.HealthRepository
 import com.afilaxy.domain.model.getCurrentTimeMillis
+import com.afilaxy.util.Logger
 import com.rickclephas.kmm.viewmodel.KMMViewModel
 import com.rickclephas.kmm.viewmodel.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -21,6 +24,12 @@ import kotlinx.datetime.toLocalDateTime
 data class CheckInState(
     val type: CheckInType = CheckInType.MORNING,
     val isLoading: Boolean = false,
+    // Envio em andamento. Separado de isLoading (carga inicial) para a tela manter o
+    // formulário, e as respostas, enquanto grava e quando a gravação falha.
+    val isSubmitting: Boolean = false,
+    // Check-in salvo só no aparelho: sem conexão, o Firestore guarda a gravação e a envia
+    // quando a internet volta. A tela de conclusão avisa isso.
+    val savedOffline: Boolean = false,
     val isSubmitted: Boolean = false,
     val alreadyDoneToday: Boolean = false,
     val showCriticalWellbeingCard: Boolean = false,
@@ -117,13 +126,9 @@ class CheckInViewModel(
         morningEnergyGood: Boolean,
         nighttimeAwakening: Boolean
     ) {
-        val userId = authRepository.getCurrentUserId() ?: return
-        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-
-        viewModelScope.coroutineScope.launch {
-            _state.update { it.copy(isLoading = true) }
-
-            val response = CheckInResponse(
+        val critical = !nighttimeAwakening && !morningMoodGood && !morningEnergyGood
+        submit(critical) { userId, now ->
+            CheckInResponse(
                 userId = userId,
                 type = CheckInType.MORNING.name,
                 timestamp = getCurrentTimeMillis(),
@@ -138,13 +143,6 @@ class CheckInViewModel(
                 dayOfWeek = now.dayOfWeek.ordinal + 1,
                 monthOfYear = now.monthNumber
             )
-
-            val critical = nighttimeAwakening == false && morningMoodGood == false && morningEnergyGood == false
-            checkInRepository.saveCheckIn(response)
-                .onSuccess { _state.update { it.copy(isLoading = false, isSubmitted = true, showCriticalWellbeingCard = critical) } }
-                .onFailure { e ->
-                    _state.update { it.copy(isLoading = false, error = e.message ?: "Erro ao salvar check-in") }
-                }
         }
     }
 
@@ -155,13 +153,9 @@ class CheckInViewModel(
         activityAsPlanned: Boolean,
         dailyMedication: String? // opcional: DailyMedication.*, null = não respondeu
     ) {
-        val userId = authRepository.getCurrentUserId() ?: return
-        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-
-        viewModelScope.coroutineScope.launch {
-            _state.update { it.copy(isLoading = true) }
-
-            val response = CheckInResponse(
+        val critical = !selfCareGood && !daytimeBreathingEase && !activityAsPlanned
+        submit(critical) { userId, now ->
+            CheckInResponse(
                 userId = userId,
                 type = CheckInType.EVENING.name,
                 timestamp = getCurrentTimeMillis(),
@@ -178,13 +172,67 @@ class CheckInViewModel(
                 dayOfWeek = now.dayOfWeek.ordinal + 1,
                 monthOfYear = now.monthNumber
             )
-
-            val critical = selfCareGood == false && daytimeBreathingEase == false && activityAsPlanned == false
-            checkInRepository.saveCheckIn(response)
-                .onSuccess { _state.update { it.copy(isLoading = false, isSubmitted = true, showCriticalWellbeingCard = critical) } }
-                .onFailure { e ->
-                    _state.update { it.copy(isLoading = false, error = e.message ?: "Erro ao salvar check-in") }
-                }
         }
+    }
+
+    fun clearError() {
+        _state.update { it.copy(error = null) }
+    }
+
+    // Toda falha do envio vira mensagem na tela e linha no log. Antes, sem usuário na sessão
+    // o envio retornava calado.
+    //
+    // Sem conexão, o Firestore aplica a gravação no cache local na hora, mas só conclui o
+    // set() quando o servidor confirma. Esperar por isso deixava a tela girando até a rede
+    // voltar, e parecia que o "Confirmar" não fazia nada. Agora, se o servidor não responde
+    // em OFFLINE_GRACE_MS, o check-in é dado como salvo no aparelho; a gravação continua e é
+    // enviada quando a conexão voltar (o documento tem id fixo por dia, então não duplica).
+    private fun submit(
+        critical: Boolean,
+        build: (userId: String, now: kotlinx.datetime.LocalDateTime) -> CheckInResponse
+    ) {
+        if (_state.value.isSubmitting) return
+        val userId = authRepository.getCurrentUserId()
+        if (userId == null) {
+            Logger.e(TAG, "Check-in sem usuário na sessão")
+            _state.update { it.copy(error = SESSION_ERROR) }
+            return
+        }
+        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+
+        viewModelScope.coroutineScope.launch {
+            _state.update { it.copy(isSubmitting = true, error = null) }
+            val save = async { checkInRepository.saveCheckIn(build(userId, now)) }
+            // O prazo só para de esperar: não cancela a gravação, que segue em `save`.
+            val result = withTimeoutOrNull(OFFLINE_GRACE_MS) { save.await() }
+            when {
+                result == null -> {
+                    Logger.w(TAG, "Servidor sem resposta em ${OFFLINE_GRACE_MS / 1000}s: check-in salvo no aparelho")
+                    _state.update {
+                        it.copy(
+                            isSubmitting = false, isSubmitted = true, savedOffline = true,
+                            showCriticalWellbeingCard = critical
+                        )
+                    }
+                }
+                result.isSuccess -> _state.update {
+                    it.copy(isSubmitting = false, isSubmitted = true, showCriticalWellbeingCard = critical)
+                }
+                else -> {
+                    val e = result.exceptionOrNull()
+                    Logger.e(TAG, "Falha ao gravar check-in: ${e?.message}", e)
+                    _state.update {
+                        it.copy(isSubmitting = false, error = "$SAVE_ERROR (${e?.let { x -> x::class.simpleName }})")
+                    }
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "CheckInViewModel"
+        const val OFFLINE_GRACE_MS = 5_000L
+        const val SESSION_ERROR = "Sua sessão não foi encontrada. Saia da conta e entre de novo para registrar o check-in."
+        const val SAVE_ERROR = "Não foi possível salvar o check-in. Tente de novo."
     }
 }
