@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -28,7 +29,6 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.afilaxy.app.ui.components.ResearchConsentSwitchRow
 import com.afilaxy.app.ui.theme.ThemeState
 import com.afilaxy.domain.model.BRAZIL_UFS
 import com.afilaxy.domain.model.EmergencyContact
@@ -50,9 +50,7 @@ fun ProfileScreenNew(
     onNavigateToHistory: () -> Unit = {},
     onNavigateToHelp: () -> Unit = {},
     onNavigateToAct: () -> Unit = {},
-    onNavigateToPrivacy: () -> Unit = {},
-    onNavigateToExportData: () -> Unit = {},
-    onNavigateToDeleteAccount: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     viewModel: ProfileViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -282,13 +280,10 @@ fun ProfileScreenNew(
             ThemePreferenceCard()
         }
 
-        // ── Privacidade e conta (LGPD: acesso, portabilidade e exclusão) ──────────
+        // ── Configurações e privacidade (exportar dados, excluir conta, pesquisa) ──
+        // Um nível abaixo do Perfil, como no iOS — ver SettingsScreen.
         item {
-            PrivacyAndAccountCard(
-                onNavigateToPrivacy = onNavigateToPrivacy,
-                onNavigateToExportData = onNavigateToExportData,
-                onNavigateToDeleteAccount = onNavigateToDeleteAccount
-            )
+            SettingsLinkCard(onClick = onNavigateToSettings)
         }
 
     }
@@ -898,14 +893,10 @@ private fun ThemePreferenceCard() {
     }
 }
 
-// ── PrivacyAndAccountCard ────────────────────────────────────────────────────────
+// ── SettingsLinkCard ────────────────────────────────────────────────────────────
 
 @Composable
-private fun PrivacyAndAccountCard(
-    onNavigateToPrivacy: () -> Unit,
-    onNavigateToExportData: () -> Unit,
-    onNavigateToDeleteAccount: () -> Unit,
-) {
+private fun SettingsLinkCard(onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -913,43 +904,30 @@ private fun PrivacyAndAccountCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
-        Column(modifier = Modifier.padding(vertical = 8.dp)) {
-            Text(
-                "Privacidade e conta",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                Icons.Default.Settings, contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)
             )
-            PrivacyActionRow(Icons.Default.Lock, "Política de Privacidade", onClick = onNavigateToPrivacy)
-            ResearchConsentSwitchRow()
-            PrivacyActionRow(Icons.Default.Share, "Exportar meus dados", onClick = onNavigateToExportData)
-            PrivacyActionRow(
-                Icons.Default.Delete, "Excluir minha conta",
-                color = MaterialTheme.colorScheme.error,
-                onClick = onNavigateToDeleteAccount
+            Text(
+                "Configurações e privacidade",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
             )
         }
-    }
-}
-
-@Composable
-private fun PrivacyActionRow(
-    icon: ImageVector,
-    label: String,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = color, modifier = Modifier.weight(1f))
     }
 }
 

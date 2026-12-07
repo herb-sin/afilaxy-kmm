@@ -372,6 +372,14 @@ fun NavGraph(
             HealthReportExportScreen(onNavigateBack = { navController.popBackStack() })
         }
 
+        // Configurações e privacidade: mesma organização da SettingsView do iOS
+        composable(AppRoutes.SETTINGS) {
+            SettingsScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigate = { route -> navController.navigate(route) }
+            )
+        }
+
         composable(AppRoutes.EXPORT_DATA) {
             ExportDataScreen(onNavigateBack = { navController.popBackStack() })
         }
@@ -434,9 +442,7 @@ fun NavGraph(
                     onNavigateToHistory = { navController.navigate(AppRoutes.HISTORY) },
                     onNavigateToHelp = { navController.navigate(AppRoutes.HELP) },
                     onNavigateToAct = { navController.navigate(AppRoutes.ACT_TEST) },
-                    onNavigateToPrivacy = { navController.navigate(AppRoutes.PRIVACY) },
-                    onNavigateToExportData = { navController.navigate(AppRoutes.EXPORT_DATA) },
-                    onNavigateToDeleteAccount = { navController.navigate(AppRoutes.DELETE_ACCOUNT) }
+                    onNavigateToSettings = { navController.navigate(AppRoutes.SETTINGS) }
                 )
             }
         }
@@ -537,7 +543,6 @@ fun NavGraph(
             )
         }
         
-        // Rota de Configurações removida — log export movido para toolbar da Home
         composable(AppRoutes.TERMS) {
             TermsScreen(navController = navController)
         }
