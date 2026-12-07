@@ -10,14 +10,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class ActState(
     val isLoading: Boolean = false,
     val isSubmitted: Boolean = false,
     val latestResult: AsthmaControlTestResult? = null,
     val history: List<AsthmaControlTestResult> = emptyList(),
-    val error: String? = null
+    val error: String? = null,
+    // Resultado salvo só no aparelho: sem conexão, o Firestore guarda a gravação e a envia
+    // quando a internet volta. A tela de resultado avisa isso.
+    val savedOffline: Boolean = false
 )
 
 class ActViewModel(
@@ -63,12 +68,16 @@ class ActViewModel(
         oralSteroidCourse4w: Boolean,
         emergencyVisit4w: Boolean
     ) {
-        val userId = authRepository.getCurrentUserId() ?: return
+        // Antes retornava calado: o botão "Enviar" parecia não fazer nada.
+        val userId = authRepository.getCurrentUserId() ?: run {
+            _state.update { it.copy(error = "Sua sessão não foi encontrada. Saia da conta e entre de novo para registrar o teste.") }
+            return
+        }
         val score = activityImpairment + shortnessOfBreath + nighttimeSymptoms +
             rescueMedicationUse + selfRatedControl
 
         viewModelScope.coroutineScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
+            _state.update { it.copy(isLoading = true, error = null, savedOffline = false) }
 
             val result = AsthmaControlTestResult(
                 userId = userId,
@@ -83,16 +92,28 @@ class ActViewModel(
                 emergencyVisit4w = emergencyVisit4w
             )
 
-            actRepository.saveResult(result)
-                .onSuccess {
-                    _state.update {
-                        it.copy(isLoading = false, isSubmitted = true, latestResult = result)
-                    }
+            // Mesmo caso do check-in (ver CheckInViewModel.submit): sem conexão, o set() só
+            // termina quando o servidor confirma e a tela ficava girando até a rede voltar.
+            // Sem resposta em OFFLINE_GRACE_MS, o resultado é dado como salvo no aparelho e a
+            // gravação segue na fila do Firestore.
+            val save = async { actRepository.saveResult(result) }
+            val saved = withTimeoutOrNull(OFFLINE_GRACE_MS) { save.await() }
+            when {
+                saved == null -> _state.update {
+                    it.copy(isLoading = false, isSubmitted = true, latestResult = result, savedOffline = true)
                 }
-                .onFailure { e ->
-                    _state.update { it.copy(isLoading = false, error = e.message ?: "Erro ao salvar resultado") }
+                saved.isSuccess -> _state.update {
+                    it.copy(isLoading = false, isSubmitted = true, latestResult = result)
                 }
+                else -> _state.update {
+                    it.copy(isLoading = false, error = saved.exceptionOrNull()?.message ?: "Erro ao salvar resultado")
+                }
+            }
         }
+    }
+
+    private companion object {
+        const val OFFLINE_GRACE_MS = 5_000L
     }
 
     fun clearError() {

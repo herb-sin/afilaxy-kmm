@@ -85,6 +85,13 @@ private struct RiskWidgetContent: View {
                         }
                     }
 
+                    // Algum dado não pôde ser lido: sem ele o fator conta como ausente.
+                    if score.isIncomplete {
+                        Text("Cálculo parcial — não foi possível ler \(score.missingData.joined(separator: ", ")). O risco pode estar mais alto do que o mostrado.")
+                            .font(.system(size: 12))
+                            .foregroundColor(.white)
+                    }
+
                     // Barra de progresso
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {

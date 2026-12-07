@@ -15,6 +15,8 @@ data class EmergencyState(
     val incomingEmergencies: List<Emergency> = emptyList(),
     val isLoading: Boolean = false,
     val isCreatingEmergency: Boolean = false,
+    // Pedido de ajuda não confirmado pelo servidor (sem conexão): a tela orienta a ligar 192.
+    val creationOffline: Boolean = false,
     val error: String? = null,
     val isHelperMode: Boolean = false,
     val hasActiveEmergency: Boolean = false,

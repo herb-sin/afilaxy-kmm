@@ -228,13 +228,29 @@ struct EmergencyView: View {
                     Button {
                         requestLocationAndCreateEmergency()
                     } label: {
-                        Label("Criar Emergência", systemImage: "exclamationmark.triangle.fill")
+                        // Durante a criação o botão só ficava desabilitado, sem indicação nenhuma —
+                        // sem conexão, parecia que o toque não tinha feito nada.
+                        if state.isCreatingEmergency {
+                            HStack(spacing: 10) {
+                                ProgressView().tint(.white)
+                                Text("Enviando pedido…")
+                            }
                             .frame(maxWidth: .infinity).foregroundColor(.white).padding(.vertical, 8)
+                        } else {
+                            Label("Criar Emergência", systemImage: "exclamationmark.triangle.fill")
+                                .frame(maxWidth: .infinity).foregroundColor(.white).padding(.vertical, 8)
+                        }
                     }
                     .disabled(state.isCreatingEmergency || state.isLoading)
                     .listRowBackground(Color.red)
                 }
+
+                if state.creationOffline { EmergencyOfflineNoticeSection() }
             }
+
+            // SAMU sempre ao alcance: ligar não depende de internet. Esta tela não tinha
+            // nenhum atalho para o 192, nem enquanto aguardava um ajudante.
+            SamuCallSection()
 
             let helpers: [Helper] = Array(state.nearbyHelpers)
             if !helpers.isEmpty {
@@ -253,7 +269,7 @@ struct EmergencyView: View {
                 }
             }
 
-            if let error = state.error {
+            if let error = state.error, !state.creationOffline {
                 Section { Text(error).foregroundColor(.red).font(.caption) }
             }
         }
@@ -272,6 +288,8 @@ struct EmergencyView: View {
                     } label: {
                         Image(systemName: "chevron.left")
                     }
+                    .accessibilityLabel("Voltar")
+                    .accessibilityHint("Para sair, cancele o pedido de ajuda ou aguarde o fim do prazo")
                 }
             }
         }
@@ -376,6 +394,35 @@ extension EmergencyView {
 }
 
 // MARK: - SeverityChipView
+
+/// Pedido de ajuda não confirmado pelo servidor (sem conexão): orienta a ligar 192.
+private struct EmergencyOfflineNoticeSection: View {
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Sem conexão: seu pedido de ajuda não foi enviado")
+                    .font(.headline)
+                Text("Se estiver em crise, ligue 192 agora. Quando a internet voltar, você pode pedir ajuda de novo.")
+                    .font(.subheadline)
+            }
+            .foregroundColor(.red)
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+private struct SamuCallSection: View {
+    var body: some View {
+        Section {
+            Button {
+                if let url = URL(string: "tel://192") { UIApplication.shared.open(url) }
+            } label: {
+                Label("Ligar SAMU 192", systemImage: "phone.fill")
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
 
 private struct SeverityChipView: View {
     let emoji: String

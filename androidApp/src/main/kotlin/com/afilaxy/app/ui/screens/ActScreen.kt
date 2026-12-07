@@ -77,6 +77,15 @@ fun ActScreen(
 
     LaunchedEffect(Unit) { viewModel.loadLatest() }
 
+    // A tela não mostrava erro nenhum: uma falha ao salvar o teste passava calada.
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(state.error) {
+        state.error?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearError()
+        }
+    }
+
     // Refazer antes de 28 dias repete boa parte da mesma janela de 4 semanas do ACT.
     // Não bloqueia (ex.: depois de uma crise ou troca de remédio), só avisa.
     val startTest: () -> Unit = {
@@ -115,6 +124,7 @@ fun ActScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Teste de Controle da Asma", fontWeight = FontWeight.Bold) },
@@ -131,6 +141,7 @@ fun ActScreen(
                 state.isSubmitted && state.latestResult != null -> {
                     ActResultContent(
                         result = state.latestResult!!,
+                        savedOffline = state.savedOffline,
                         onRedo = startTest,
                         onHistory = onNavigateToHistory,
                         onDone = { navController.popBackStack() }
@@ -349,6 +360,7 @@ private fun YesNoQuestionCard(
 @Composable
 private fun ActResultContent(
     result: AsthmaControlTestResult,
+    savedOffline: Boolean,
     onRedo: () -> Unit,
     onHistory: () -> Unit,
     onDone: () -> Unit
@@ -360,6 +372,13 @@ private fun ActResultContent(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (savedOffline) {
+            Text(
+                "Sem conexão agora: o resultado fica salvo no aparelho e é enviado quando a internet voltar.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = levelContainerColor(result.level))

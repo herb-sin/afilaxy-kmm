@@ -1,15 +1,19 @@
 package com.afilaxy.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.afilaxy.app.R
@@ -92,11 +96,17 @@ fun EmergencyScreen(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    if (state.isLoading) {
+                    // Durante a criação o botão só ficava desabilitado, sem indicação nenhuma —
+                    // sem conexão, parecia que o toque não tinha feito nada.
+                    if (state.isLoading || state.isCreatingEmergency) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
                             color = MaterialTheme.colorScheme.onError
                         )
+                        if (state.isCreatingEmergency) {
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text("Enviando pedido…", style = MaterialTheme.typography.titleMedium)
+                        }
                     } else {
                         Icon(
                             imageVector = Icons.Filled.Warning,
@@ -112,10 +122,41 @@ fun EmergencyScreen(
                     }
                 }
                 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
-            if (state.error != null) {
+            // SAMU sempre ao alcance: ligar não depende de internet. Antes o botão só aparecia
+            // na tela seguinte, depois que o pedido era criado.
+            OutlinedButton(
+                onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:192"))) },
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) {
+                Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Ligar SAMU 192", style = MaterialTheme.typography.titleMedium)
+            }
+
+            if (state.creationOffline) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Sem conexão: seu pedido de ajuda não foi enviado",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Text(
+                            "Se estiver em crise, ligue 192 agora. Quando a internet voltar, você pode pedir ajuda de novo.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            } else if (state.error != null) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = state.error ?: "",

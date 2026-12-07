@@ -169,31 +169,34 @@ struct HealthReportExportView: View {
                 .whereField("timestamp", isGreaterThanOrEqualTo: cutoffMs)
                 .getDocuments()
 
-            let statsDoc = try? await Firestore.firestore()
+            // Uma leitura que falha interrompe o relatório (catch abaixo) em vez de sair com a
+            // seção vazia: o médico leria "sem crises" ou "sem ACT" onde o dado não carregou.
+            // Documento inexistente não é falha — getDocument() devolve exists == false.
+            let statsDoc = try await Firestore.firestore()
                 .collection("user_stats").document(uid).getDocument()
-            let userDoc = try? await Firestore.firestore()
+            let userDoc = try await Firestore.firestore()
                 .collection("users").document(uid).getDocument()
             let emergencyCount = emergencyCountInWindow(statsDoc: statsDoc)
             let patientName = Auth.auth().currentUser?.displayName ?? "Usuário"
 
             // ACT: histórico completo (não só as 4 semanas) — o teste é mensal, então a janela do
             // relatório mostraria no máximo um resultado e esconderia a tendência.
-            let actDocs = try? await Firestore.firestore()
+            let actDocs = try await Firestore.firestore()
                 .collection("act").document(uid)
                 .collection("results")
                 .getDocuments()
-            let actResults = (actDocs?.documents ?? [])
+            let actResults = actDocs.documents
                 .map { ActResultData(doc: $0) }
                 .sorted { $0.timestamp > $1.timestamp }
                 .prefix(ActResultData.historyLimit)
 
             // Filtro só por requesterId (exigido pela regra de list) e período aplicado no
             // cliente — evita índice composto, e o volume de pedidos por usuário é pequeno.
-            let emergencyDocs = try? await Firestore.firestore()
+            let emergencyDocs = try await Firestore.firestore()
                 .collection("emergency_requests")
                 .whereField("requesterId", isEqualTo: uid)
                 .getDocuments()
-            let emergencies = (emergencyDocs?.documents ?? [])
+            let emergencies = emergencyDocs.documents
                 .map { EmergencyEventData(doc: $0) }
                 .filter { $0.timestamp >= cutoffMs }
                 .sorted { $0.timestamp > $1.timestamp }
@@ -218,7 +221,7 @@ struct HealthReportExportView: View {
             showShareSheet = true
             step = .idle
         } catch {
-            step = .failed("Erro ao carregar dados: \(error.localizedDescription)")
+            step = .failed("Não foi possível carregar todos os seus dados para o relatório. Verifique a conexão e tente novamente.")
         }
     }
 

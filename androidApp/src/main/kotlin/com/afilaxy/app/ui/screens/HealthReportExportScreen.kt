@@ -88,7 +88,10 @@ fun HealthReportExportScreen(onNavigateBack: () -> Unit) {
                             step = ReportStep.Generating
                             val ok = generateAndShare(context)
                             step = if (ok) ReportStep.Done
-                                   else ReportStep.Failed("Não foi possível gerar o PDF. Tente novamente.")
+                                   else ReportStep.Failed(
+                                       "Não foi possível carregar todos os seus dados para o relatório. " +
+                                           "Verifique a conexão e tente novamente."
+                                   )
                         }
                     }
                 )
@@ -207,21 +210,26 @@ private suspend fun generateAndShare(context: Context): Boolean {
         add(Calendar.DAY_OF_YEAR, -(REPORT_DAYS - 1))
     }.timeInMillis
 
+    // Uma leitura que falha interrompe o relatório (ver a checagem depois das leituras).
+    var readFailed = false
     val checkInDocs = try {
         FirebaseFirestore.getInstance()
             .collection("checkins").document(uid)
             .collection("responses")
             .whereGreaterThanOrEqualTo("timestamp", cutoffMs)
             .get().await()
-    } catch (e: Exception) { return false }
+    } catch (e: Exception) { readFailed = true; null }
 
+    // Uma leitura que falha interrompe o relatório em vez de sair com a seção vazia: o médico
+    // leria "sem crises" ou "sem ACT" onde, na verdade, o dado não carregou. (Documento que
+    // não existe não é falha — get() devolve exists=false.)
     val statsDoc = try {
         FirebaseFirestore.getInstance().collection("user_stats").document(uid).get().await()
-    } catch (e: Exception) { null }
+    } catch (e: Exception) { readFailed = true; null }
 
     val userDoc = try {
         FirebaseFirestore.getInstance().collection("users").document(uid).get().await()
-    } catch (e: Exception) { null }
+    } catch (e: Exception) { readFailed = true; null }
 
     // ACT: histórico completo (não só as 4 semanas) — o teste é mensal, então a janela do
     // relatório mostraria no máximo um resultado e esconderia a tendência.
@@ -241,7 +249,7 @@ private suspend fun generateAndShare(context: Context): Boolean {
             }
             .sortedByDescending { it.timestamp }
             .take(ACT_HISTORY_LIMIT)
-    } catch (e: Exception) { emptyList() }
+    } catch (e: Exception) { readFailed = true; emptyList() }
 
     // Filtro só por requesterId (exigido pela regra de list) e período aplicado no cliente —
     // evita índice composto, e o volume de pedidos por usuário é pequeno.
@@ -264,7 +272,8 @@ private suspend fun generateAndShare(context: Context): Boolean {
                 )
             }
             .sortedByDescending { it.timestamp }
-    } catch (e: Exception) { emptyList() }
+    } catch (e: Exception) { readFailed = true; emptyList() }
+    if (readFailed || checkInDocs == null) return false
 
     // Pergunta sem resposta fica null — não é "Não". Check-ins antigos não tinham
     // algumas perguntas e não podem ser contados como sintoma.

@@ -133,6 +133,16 @@ private fun RiskWidgetContent(
                         )
                     }
                 }
+                // Algum dado não pôde ser lido: sem ele o fator conta como ausente.
+                if (score.isIncomplete) {
+                    Text(
+                        text = "Cálculo parcial — não foi possível ler ${score.missingData.joinToString()}. " +
+                            "O risco pode estar mais alto do que o mostrado.",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
 
                 // Barra de progresso
                 Spacer(modifier = Modifier.height(10.dp))

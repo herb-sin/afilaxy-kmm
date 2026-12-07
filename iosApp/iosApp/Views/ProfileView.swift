@@ -185,6 +185,7 @@ struct ProfileView: View {
                     } label: {
                         Image(systemName: "pencil.circle").font(.title3).foregroundColor(.afiPrimary)
                     }
+                    .accessibilityLabel("Editar perfil")
                 }
                 Divider()
                 VStack(spacing: 12) {

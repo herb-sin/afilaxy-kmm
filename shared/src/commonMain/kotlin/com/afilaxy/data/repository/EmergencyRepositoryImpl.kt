@@ -1,7 +1,10 @@
 package com.afilaxy.data.repository
 
+import com.afilaxy.data.firestore.getOrNull
+import com.afilaxy.domain.model.EMERGENCY_CREATE_TIMEOUT_MS
 import com.afilaxy.domain.model.EMERGENCY_TIMEOUT_MS
 import com.afilaxy.domain.model.Emergency
+import com.afilaxy.domain.model.EmergencyOfflineException
 import com.afilaxy.domain.model.EmergencyStatus
 import com.afilaxy.domain.model.Helper
 import com.afilaxy.domain.model.Location
@@ -10,10 +13,12 @@ import com.afilaxy.domain.repository.EmergencyRepository
 import com.afilaxy.domain.repository.EnvironmentalRepository
 import com.afilaxy.util.haversineDistance
 import dev.gitlive.firebase.auth.FirebaseAuth
+import dev.gitlive.firebase.firestore.DocumentReference
 import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.GeoPoint
 import dev.gitlive.firebase.functions.FirebaseFunctions
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.round
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -44,20 +49,46 @@ class EmergencyRepositoryImpl(
     }
 
     override suspend fun createEmergency(latitude: Double, longitude: Double): Result<String> {
+        val userId = auth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("User not authenticated"))
+
+        // Sem conexão, o Firestore guarda a gravação na fila local e só conclui o set() quando o
+        // servidor confirma. Esperar por isso travava a tela e, pior, enviava o pedido quando a
+        // rede voltasse — horas depois, avisando ajudantes de uma crise que já passou.
+        // O id é gerado no aparelho antes de gravar para poder cancelar o pedido da fila.
+        val docRef = firestore.collection("emergency_requests").document
+        val result = withTimeoutOrNull(EMERGENCY_CREATE_TIMEOUT_MS) {
+            writeEmergency(docRef, userId, latitude, longitude)
+        }
+        if (result == null || result.exceptionOrNull() is CancellationException) {
+            com.afilaxy.util.Logger.e(
+                "EmergencyRepo",
+                "Pedido ${docRef.id} sem confirmação em ${EMERGENCY_CREATE_TIMEOUT_MS / 1000}s — cancelando o da fila"
+            )
+            backgroundScope.launch { cancelQueuedEmergency(docRef) }
+            return Result.failure(EmergencyOfflineException())
+        }
+        result.onSuccess { backgroundScope.launch { attachEnvironmentalContext(docRef.id, latitude, longitude) } }
+        return result
+    }
+
+    private suspend fun writeEmergency(
+        docRef: DocumentReference,
+        userId: String,
+        latitude: Double,
+        longitude: Double
+    ): Result<String> {
         return try {
-            val userId = auth.currentUser?.uid 
-                ?: return Result.failure(IllegalStateException("User not authenticated"))
-            
             // Buscar nome do usuário
             val userName = try {
                 val userDoc = firestore.collection("users").document(userId).get()
-                userDoc.get<String?>("name") 
-                    ?: auth.currentUser?.displayName 
+                userDoc.get<String?>("name")
+                    ?: auth.currentUser?.displayName
                     ?: "Usuário"
             } catch (e: Exception) {
                 auth.currentUser?.displayName ?: "Usuário"
             }
-            
+
             val currentTime = getCurrentTimeMillis()
             val emergencyData = mapOf(
                 "requesterId" to userId,
@@ -70,13 +101,13 @@ class EmergencyRepositoryImpl(
                 "timestamp" to currentTime,
                 "expiresAt" to (currentTime + EMERGENCY_TIMEOUT_MS)
             )
-            
-            // Criar emergência — retry para App Check timing (mesmo padrão de activateHelper)
+
+            // Criar emergência — retry para App Check timing (mesmo padrão de activateHelper).
+            // set() no id fixo (e não add()): repetir não cria um segundo pedido.
             var lastException: Exception? = null
             for (attempt in 1..3) {
                 try {
-                    val docRef = firestore.collection("emergency_requests").add(emergencyData)
-                    backgroundScope.launch { attachEnvironmentalContext(docRef.id, latitude, longitude) }
+                    docRef.set(emergencyData)
                     return Result.success(docRef.id)
                 } catch (e: Exception) {
                     lastException = e
@@ -92,7 +123,19 @@ class EmergencyRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
+    // Cancela o pedido que pode ter ficado na fila local: a atualização entra na fila depois
+    // da criação e é enviada logo em seguida quando a rede voltar. A Cloud Function
+    // onEmergencyCreated confere o estado antes de avisar os ajudantes. Se a criação nem
+    // chegou a ser gravada, o servidor recusa a atualização (documento inexistente) — sem efeito.
+    private suspend fun cancelQueuedEmergency(docRef: DocumentReference) {
+        try {
+            docRef.update(mapOf("status" to "cancelled", "active" to false))
+        } catch (e: Exception) {
+            com.afilaxy.util.Logger.w("EmergencyRepo", "Cancelamento do pedido ${docRef.id} não aplicado: ${e.message}")
+        }
+    }
+
     /**
      * Grava no pedido de ajuda o clima e a qualidade do ar no local e momento da crise —
      * mesmo contexto ambiental que os check-ins já registram, para que cada crise possa ser
@@ -640,8 +683,8 @@ class EmergencyRepositoryImpl(
                 .where { "requesterId" equalTo userId }
                 .get().documents
             val requests = docs.map { doc ->
-                val requestedAt = try { doc.get<Long?>("timestamp") } catch (e: Exception) { null } ?: 0L
-                val answeredAt = try { doc.get<Long?>("emergencyVisitAnsweredAt") } catch (e: Exception) { null }
+                val requestedAt = doc.getOrNull<Long>("timestamp") ?: 0L
+                val answeredAt = doc.getOrNull<Long>("emergencyVisitAnsweredAt")
                 Triple(doc.id, requestedAt, answeredAt != null)
             }
             Result.success(com.afilaxy.domain.model.PostCrisisFollowUp.selectPending(requests, nowMs))

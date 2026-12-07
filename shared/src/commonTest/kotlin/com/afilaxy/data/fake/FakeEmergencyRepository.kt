@@ -25,8 +25,12 @@ class FakeEmergencyRepository(
     var deactivateHelperCallCount = 0
     var notifyCallCount = 0
 
+    /** Quando definido, substitui o resultado da criação (ex.: EmergencyOfflineException). */
+    var createEmergencyResult: Result<String>? = null
+
     override suspend fun createEmergency(emergency: Emergency): Result<String> {
         createEmergencyCallCount++
+        createEmergencyResult?.let { return it }
         return if (shouldSucceed) Result.success("test-emergency-id")
         else Result.failure(Exception("Erro ao criar emergência"))
     }

@@ -195,14 +195,75 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // ── Validação dos dados de saúde usados na pesquisa (estudo do CEP) ─────────
+    // Campo opcional: ausente, nulo (pergunta sem resposta) ou do tipo/faixa certos.
+    function optBool(d, k) {
+      return !(k in d) || d[k] == null || d[k] is bool;
+    }
+    function optNumIn(d, k, lo, hi) {
+      return !(k in d) || d[k] == null || (d[k] is number && d[k] >= lo && d[k] <= hi);
+    }
+    function optStrIn(d, k, values) {
+      return !(k in d) || d[k] == null || d[k] in values;
+    }
+
+    // Check-in: valida tipo e faixa dos campos de pesquisa, mas SEM lista fechada de campos —
+    // versões antigas do app ainda instaladas gravam campos que saíram do formulário
+    // (hadCrisisToday, crisisSeverity, sleepDurationHours…), e recusar a gravação perderia o
+    // check-in. O limite de tamanho barra documento inflado.
+    function validCheckIn(userId) {
+      let d = request.resource.data;
+      return d.size() <= 40
+        && (!('userId' in d) || d.userId == userId)
+        && d.type in ['MORNING', 'EVENING']
+        && d.timestamp is number
+        && optNumIn(d, 'formVersion', 1, 100)
+        && optStrIn(d, 'platform', ['android', 'ios'])
+        && optNumIn(d, 'rescueInhalerUses', 0, 10)
+        && optStrIn(d, 'dailyMedication', ['taken', 'missed', 'not_used'])
+        && optBool(d, 'morningMoodGood') && optBool(d, 'morningEnergyGood')
+        && optBool(d, 'nighttimeAwakening') && optBool(d, 'selfCareGood')
+        && optBool(d, 'daytimeBreathingEase') && optBool(d, 'activityAsPlanned')
+        && optNumIn(d, 'riskScore', 0, 100)
+        && optNumIn(d, 'aqi', 0, 1000)
+        && optNumIn(d, 'temperature', -60, 70)
+        && optNumIn(d, 'humidity', 0, 100)
+        && optNumIn(d, 'hourOfDay', 0, 23)
+        && optNumIn(d, 'dayOfWeek', 1, 7)
+        && optNumIn(d, 'monthOfYear', 1, 12);
+    }
+
+    function actAnswer(d, k) {
+      return d[k] is number && d[k] >= 1 && d[k] <= 5;
+    }
+
+    // ACT: os campos nunca mudaram desde a criação (lista fechada é segura). Cada resposta vai
+    // de 1 a 5 e a nota é a soma das cinco — o que o app sempre calculou.
+    function validAct(userId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['userId', 'timestamp', 'activityImpairment', 'shortnessOfBreath',
+                               'nighttimeSymptoms', 'rescueMedicationUse', 'selfRatedControl',
+                               'score', 'oralSteroidCourse4w', 'emergencyVisit4w'])
+        && d.userId == userId
+        && d.timestamp is number
+        && actAnswer(d, 'activityImpairment') && actAnswer(d, 'shortnessOfBreath')
+        && actAnswer(d, 'nighttimeSymptoms') && actAnswer(d, 'rescueMedicationUse')
+        && actAnswer(d, 'selfRatedControl')
+        && d.score == d.activityImpairment + d.shortnessOfBreath + d.nighttimeSymptoms
+                      + d.rescueMedicationUse + d.selfRatedControl
+        && optBool(d, 'oralSteroidCourse4w') && optBool(d, 'emergencyVisit4w');
+    }
+
     // Check-ins da Agenda de Saúde — cada usuário lê/escreve apenas os seus
     match /checkins/{userId}/responses/{responseId} {
-      allow read, write: if isOwner(userId);
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validCheckIn(userId);
     }
 
     // Teste de Controle da Asma (ACT) — dado de saúde sensível, só o próprio usuário
     match /act/{userId}/results/{resultId} {
-      allow read, write: if isOwner(userId);
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validAct(userId);
     }
 
     // Perfil médico — dados clínicos sensíveis, apenas o próprio usuário
@@ -306,9 +367,28 @@ service cloud.firestore {
       allow write: if false; // Only Cloud Functions (Admin SDK) can write
     }
 
+    // Snapshot diário do risco: os campos são os mesmos desde a criação (+ incomplete, dez/2026).
+    function validRiskSnapshot(userId, date) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['userId', 'date', 'score', 'level', 'crises7d', 'crises30d',
+                               'severeExacerbation12m', 'aqi', 'temperature', 'humidity',
+                               'incomplete', 'timestamp'])
+        && d.userId == userId
+        && (!('date' in d) || d.date == date)
+        && d.score is number && d.score >= 0 && d.score <= 100
+        && d.level in ['LOW', 'MODERATE', 'HIGH', 'VERY_HIGH']
+        && optNumIn(d, 'crises7d', 0, 1000) && optNumIn(d, 'crises30d', 0, 1000)
+        && optBool(d, 'severeExacerbation12m') && optBool(d, 'incomplete')
+        && optNumIn(d, 'aqi', 0, 1000)
+        && optNumIn(d, 'temperature', -60, 70)
+        && optNumIn(d, 'humidity', 0, 100)
+        && optNumIn(d, 'timestamp', 0, 9999999999999);
+    }
+
     // Risk score snapshots — written by app (one per user per day), read by owner only
     match /risk_scores/{userId}/snapshots/{date} {
-      allow read, write: if isOwner(userId);
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validRiskSnapshot(userId, date);
     }
 
     // Default deny

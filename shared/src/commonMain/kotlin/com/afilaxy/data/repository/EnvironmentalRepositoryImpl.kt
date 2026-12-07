@@ -1,5 +1,6 @@
 package com.afilaxy.data.repository
 
+import com.afilaxy.data.firestore.getOrNull
 import com.afilaxy.domain.model.CheckInResponse
 import com.afilaxy.domain.model.EnvironmentalData
 import com.afilaxy.domain.model.AsthmaRiskLevel
@@ -20,6 +21,10 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.round
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -34,6 +39,10 @@ class EnvironmentalRepositoryImpl(
     private val waqiToken: String = WAQI_DEFAULT_TOKEN,
     private val checkInRepository: CheckInRepository? = null
 ) : EnvironmentalRepository {
+
+    // Gravações que não podem atrasar o resultado (ex.: snapshot diário do risco).
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
 
     internal companion object {
         /**
@@ -159,7 +168,12 @@ class EnvironmentalRepositoryImpl(
         crises30dOverride: Int
     ): Result<RiskScore> {
         return try {
+            // Cada leitura que falha entra aqui em vez de virar "zero"/"não" calado: com o
+            // perfil ilegível, comorbidades, crise grave declarada e UTI/intubação contavam
+            // como ausentes e o risco aparecia mais baixo do que é.
+            val unavailable = mutableListOf<String>()
             val env = getEnvironmentalData(latitude, longitude).getOrNull()
+            if (env == null) unavailable += "clima e qualidade do ar"
 
             // Use caller-provided counts when available (from NavGraph via native SDK — always correct).
             // Only fall back to internal Firestore query if not provided (e.g., iOS, tests).
@@ -171,7 +185,7 @@ class EnvironmentalRepositoryImpl(
             } else {
                 // Fallback: read user_stats via dev.gitlive (may have type serialization issues)
                 val userStatsDoc = try { firestore.collection("user_stats").document(userId).get() }
-                    catch (e: Exception) { null }
+                    catch (e: Exception) { unavailable += "contagem de crises"; null }
                 val total = userStatsDoc?.let {
                     try { (it.get<Double?>("totalEmergencies") ?: it.get<Long?>("totalEmergencies")?.toDouble())?.toInt() }
                     catch (e: Exception) { null }
@@ -209,15 +223,18 @@ class EnvironmentalRepositoryImpl(
                         ("timestamp" greaterThanOrEqualTo twelveMonthsAgo)
                     }
                     .get().documents.size
-            } catch (e: Exception) { 0 }
+            } catch (e: Exception) { unavailable += "pedidos de ajuda"; 0 }
 
             // Check-ins da Agenda de Saúde (últimos 7 dias)
             val recentCheckIns = try {
-                checkInRepository?.getRecentCheckIns(userId, days = 7)?.getOrNull() ?: emptyList()
-            } catch (e: Exception) { emptyList() }
+                val read = checkInRepository?.getRecentCheckIns(userId, days = 7)
+                if (read?.isFailure == true) unavailable += "check-ins"
+                read?.getOrNull() ?: emptyList()
+            } catch (e: Exception) { unavailable += "check-ins"; emptyList() }
 
             // Comorbidades autodeclaradas no Perfil Médico (ver RiskScoreEngine)
-            val userDoc = try { firestore.collection("users").document(userId).get() } catch (e: Exception) { null }
+            val userDoc = try { firestore.collection("users").document(userId).get() }
+                catch (e: Exception) { unavailable += "perfil de saúde"; null }
             val hasGerd: Boolean = try { userDoc?.get("healthData.hasGerd") ?: false } catch (e: Exception) { false }
             val hasSleepApnea: Boolean = try { userDoc?.get("healthData.hasSleepApnea") ?: false } catch (e: Exception) { false }
             val hasRhinitis: Boolean = try { userDoc?.get("healthData.hasRhinitis") ?: false } catch (e: Exception) { false }
@@ -232,8 +249,8 @@ class EnvironmentalRepositoryImpl(
             // não contar duas vezes a mesma crise relatada em lugares diferentes:
             // 1) contagem informada no Perfil (vale por 12 meses a partir de quando foi informada)
             val declaredCount: Int = try { userDoc?.get<Long?>("healthData.severeExacerbations12m")?.toInt() } catch (e: Exception) { null } ?: 0
-            val declaredAt: Long = try { userDoc?.get<Long?>("healthData.severeExacerbationsUpdatedAt") } catch (e: Exception) { null } ?: 0L
-            val everIcuOrIntubated: Boolean = try { userDoc?.get<Boolean?>("healthData.everIcuOrIntubated") } catch (e: Exception) { null } ?: false
+            val declaredAt: Long = userDoc?.getOrNull<Long>("healthData.severeExacerbationsUpdatedAt") ?: 0L
+            val everIcuOrIntubated: Boolean = userDoc?.getOrNull<Boolean>("healthData.everIcuOrIntubated") ?: false
             val nowMs = getCurrentTimeMillis()
             val fromProfile = declaredSevereExacerbationIsCurrent(declaredCount, declaredAt, nowMs)
             // 2) perguntas complementares do ACT ("nas últimas 4 semanas")
@@ -242,11 +259,11 @@ class EnvironmentalRepositoryImpl(
                     .get().documents.any { doc ->
                         val ts = doc.get<Long?>("timestamp") ?: 0L
                         ts >= twelveMonthsAgo && (
-                            (try { doc.get<Boolean?>("oralSteroidCourse4w") } catch (e: Exception) { null } == true) ||
-                            (try { doc.get<Boolean?>("emergencyVisit4w") } catch (e: Exception) { null } == true)
+                            (doc.getOrNull<Boolean>("oralSteroidCourse4w") == true) ||
+                            (doc.getOrNull<Boolean>("emergencyVisit4w") == true)
                         )
                     }
-            } catch (e: Exception) { false }
+            } catch (e: Exception) { unavailable += "Teste de Controle da Asma"; false }
             // 3) resposta do diálogo pós-crise, gravada no próprio pedido de ajuda.
             // Filtro só por requesterId (exigido pela regra de list) e o resto no cliente —
             // evita índice composto; o volume de pedidos por usuário é pequeno.
@@ -256,9 +273,9 @@ class EnvironmentalRepositoryImpl(
                     .get().documents.any { doc ->
                         val ts = doc.get<Long?>("timestamp") ?: 0L
                         ts >= twelveMonthsAgo &&
-                            (try { doc.get<Boolean?>("emergencyVisitAfter") } catch (e: Exception) { null } == true)
+                            (doc.getOrNull<Boolean>("emergencyVisitAfter") == true)
                     }
-            } catch (e: Exception) { false }
+            } catch (e: Exception) { unavailable += "pedidos de ajuda"; false }
             val hadSevereExacerbation12m = fromProfile || fromAct || fromPostCrisis
 
             // Mês atual → sazonalidade
@@ -281,35 +298,41 @@ class EnvironmentalRepositoryImpl(
                 hasInhalantAllergy = hasInhalantAllergy,
                 hadSevereExacerbation12m = hadSevereExacerbation12m,
                 everIcuOrIntubated = everIcuOrIntubated
-            )
+            ).copy(missingData = unavailable.distinct())
 
-            // Persist risk score snapshot for trend analysis and future ML training
-            try {
-                val today = Clock.System.now()
-                    .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                firestore.collection("risk_scores")
-                    .document(userId)
-                    .collection("snapshots")
-                    .document(today.toString())
-                    .set(mapOf<String, Any?>(
-                        "userId" to userId,
-                        "date" to today.toString(),
-                        "score" to riskScore.score,
-                        "level" to riskScore.level,
-                        "crises7d" to crises7d,
-                        "crises30d" to crises30d,
-                        // Rótulo candidato para o modelo supervisionado do roadmap
-                        "severeExacerbation12m" to hadSevereExacerbation12m,
-                        // null quando o clima/ar não carregou. Antes gravava 0, que um modelo lê
-                        // como medição real (AQI 0, 0 °C, 0% de umidade). O export trata os
-                        // snapshots antigos com os três zerados como ausentes.
-                        "aqi" to env?.aqi,
-                        "temperature" to env?.temperatureCelsius,
-                        "humidity" to env?.humidity,
-                        "timestamp" to getCurrentTimeMillis()
-                    ))
-            } catch (e: Exception) {
-                com.afilaxy.util.Logger.e("EnvironmentalRepo", "Falha ao persistir risk score: ${e.message}", e)
+            // Persist risk score snapshot for trend analysis and future ML training.
+            // Em segundo plano: sem conexão, set() só termina quando o servidor confirma, e
+            // esperar por isso deixava o cartão de risco carregando até a rede voltar.
+            backgroundScope.launch {
+                try {
+                    val today = Clock.System.now()
+                        .toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    firestore.collection("risk_scores")
+                        .document(userId)
+                        .collection("snapshots")
+                        .document(today.toString())
+                        .set(mapOf<String, Any?>(
+                            "userId" to userId,
+                            "date" to today.toString(),
+                            "score" to riskScore.score,
+                            "level" to riskScore.level,
+                            "crises7d" to crises7d,
+                            "crises30d" to crises30d,
+                            // Rótulo candidato para o modelo supervisionado do roadmap
+                            "severeExacerbation12m" to hadSevereExacerbation12m,
+                            // null quando o clima/ar não carregou. Antes gravava 0, que um modelo lê
+                            // como medição real (AQI 0, 0 °C, 0% de umidade). O export trata os
+                            // snapshots antigos com os três zerados como ausentes.
+                            "aqi" to env?.aqi,
+                            "temperature" to env?.temperatureCelsius,
+                            "humidity" to env?.humidity,
+                            // true quando algum dado não pôde ser lido (score possivelmente subestimado)
+                            "incomplete" to riskScore.isIncomplete,
+                            "timestamp" to getCurrentTimeMillis()
+                        ))
+                } catch (e: Exception) {
+                    com.afilaxy.util.Logger.e("EnvironmentalRepo", "Falha ao persistir risk score: ${e.message}", e)
+                }
             }
 
             Result.success(riskScore)

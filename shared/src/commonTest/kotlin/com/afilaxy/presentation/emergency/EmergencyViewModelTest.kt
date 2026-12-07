@@ -58,9 +58,41 @@ class EmergencyViewModelTest {
 
     @Test
     fun `onCreateEmergency should succeed and set hasActiveEmergency`() = runTest(testDispatcher) {
-        // Skip this test as it requires complex mocking of Logger and time functions
-        // The functionality is covered by integration tests
-        assertTrue(true) // Placeholder to make test pass
+        viewModel.onCreateEmergency()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.hasActiveEmergency)
+        assertEquals("test-emergency-id", state.emergencyId)
+        assertFalse(state.isCreatingEmergency)
+        assertFalse(state.creationOffline)
+    }
+
+    @Test
+    fun `onCreateEmergency offline should stop waiting and flag creationOffline`() = runTest(testDispatcher) {
+        // Sem confirmação do servidor: a tela precisa sair da espera e orientar a ligar 192.
+        emergencyRepository.createEmergencyResult =
+            Result.failure(com.afilaxy.domain.model.EmergencyOfflineException())
+        viewModel.onCreateEmergency()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.isCreatingEmergency)
+        assertFalse(state.hasActiveEmergency)
+        assertTrue(state.creationOffline)
+        assertNotNull(state.error)
+    }
+
+    @Test
+    fun `onCreateEmergency other failure should not flag creationOffline`() = runTest(testDispatcher) {
+        emergencyRepository.createEmergencyResult = Result.failure(IllegalStateException("PERMISSION_DENIED"))
+        viewModel.onCreateEmergency()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.isCreatingEmergency)
+        assertFalse(state.creationOffline)
+        assertNotNull(state.error)
     }
 
     @Test

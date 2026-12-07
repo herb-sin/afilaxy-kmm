@@ -38,8 +38,13 @@ data class RiskScore(
     val calculatedAt: Long = 0L,
     val aqi: Int? = null,
     val temperature: Float? = null,
-    val humidity: Float? = null
+    val humidity: Float? = null,
+    // Dados que não puderam ser lidos no cálculo (ex.: "perfil de saúde"). Sem eles o motor
+    // trata o fator como ausente, então o risco pode estar subestimado — a tela avisa.
+    val missingData: List<String> = emptyList()
 ) {
+    val isIncomplete: Boolean get() = missingData.isNotEmpty()
+
     val riskLevel: AsthmaRiskLevel
         get() = AsthmaRiskLevel.entries.firstOrNull { it.name == level } ?: AsthmaRiskLevel.LOW
 }

@@ -289,6 +289,10 @@ export const checkExpiredSubscriptions = onSchedule(
 // Limite de criação de emergências por usuário (ver onEmergencyCreated).
 const EMERGENCY_MAX_PER_DAY = 10;
 const EMERGENCY_MIN_INTERVAL_MS = 30_000;
+// Pedido que chega ao servidor mais de 10 min depois de vencer (expiresAt, relógio do
+// aparelho) veio da fila offline do Firestore: a crise já passou. A folga cobre relógio
+// atrasado — e o pedido continua sendo gravado, só não dispara notificações.
+const STALE_EMERGENCY_MARGIN_MS = 10 * 60_000;
 // Teto da expiração automática (o app usa 3 min — EMERGENCY_TIMEOUT_MS).
 const EMERGENCY_MAX_EXPIRY_SEC = 15 * 60;
 
@@ -316,6 +320,22 @@ export const onEmergencyCreated = onDocumentCreated(
             // Validar coordenadas da emergência
             if (!emergency.latitude || !emergency.longitude) {
                 console.error('Emergência sem coordenadas válidas');
+                return;
+            }
+
+            // Sem conexão, o app desiste do pedido depois de 15 s e põe na fila um cancelamento,
+            // que chega logo depois da criação quando a rede volta. Relê o documento para não
+            // avisar ajudantes de um pedido que o próprio app já cancelou.
+            const current = (await snap.ref.get()).data();
+            if (!current || current.active !== true) {
+                console.warn(`Emergência ${emergencyId} já inativa ao chegar — sem notificação`);
+                return;
+            }
+            // App fechado antes de cancelar: o pedido chega da fila sem o cancelamento.
+            if (typeof emergency.expiresAt === 'number' &&
+                Date.now() > emergency.expiresAt + STALE_EMERGENCY_MARGIN_MS) {
+                console.warn(`Emergência ${emergencyId} chegou vencida (fila offline) — sem notificação`);
+                await snap.ref.update({ notificationSuppressed: true }).catch(() => {});
                 return;
             }
 

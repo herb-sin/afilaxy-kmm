@@ -1,5 +1,6 @@
 package com.afilaxy.data.repository
 
+import com.afilaxy.data.firestore.getOrNull
 import com.afilaxy.domain.model.EmergencyContact
 import com.afilaxy.domain.model.MAX_CITY_LENGTH
 import com.afilaxy.domain.model.UserHealthData
@@ -36,15 +37,15 @@ class ProfileRepositoryImpl(
             val hasNsaidAllergy: Boolean = doc.get("healthData.hasNsaidAllergy") ?: false
             val hasInhalantAllergy: Boolean = doc.get("healthData.hasInhalantAllergy") ?: false
             val severeExacerbations12m: Int = try { doc.get<Long?>("healthData.severeExacerbations12m")?.toInt() } catch (e: Exception) { null } ?: 0
-            val severeExacerbationsUpdatedAt: Long = try { doc.get<Long?>("healthData.severeExacerbationsUpdatedAt") } catch (e: Exception) { null } ?: 0L
-            val everIcuOrIntubated: Boolean = try { doc.get<Boolean?>("healthData.everIcuOrIntubated") } catch (e: Exception) { null } ?: false
+            val severeExacerbationsUpdatedAt: Long = doc.getOrNull<Long>("healthData.severeExacerbationsUpdatedAt") ?: 0L
+            val everIcuOrIntubated: Boolean = doc.getOrNull<Boolean>("healthData.everIcuOrIntubated") ?: false
             val hasWheelchair: Boolean = doc.get("healthData.hasWheelchair") ?: false
             val hasLowVision: Boolean = doc.get("healthData.hasLowVision") ?: false
             val hasSpecialCondition: Boolean = doc.get("healthData.hasSpecialCondition") ?: false
             val birthYear: Int = try { doc.get<Long?>("healthData.birthYear")?.toInt() } catch (e: Exception) { null } ?: 0
-            val sex: String = try { doc.get<String?>("healthData.sex") } catch (e: Exception) { null } ?: ""
-            val stateUf: String = try { doc.get<String?>("healthData.stateUf") } catch (e: Exception) { null } ?: ""
-            val city: String = try { doc.get<String?>("healthData.city") } catch (e: Exception) { null } ?: ""
+            val sex: String = doc.getOrNull<String>("healthData.sex") ?: ""
+            val stateUf: String = doc.getOrNull<String>("healthData.stateUf") ?: ""
+            val city: String = doc.getOrNull<String>("healthData.city") ?: ""
 
             val contactName: String? = doc.get("emergencyContact.name")
             val contactPhone: String? = doc.get("emergencyContact.phone")

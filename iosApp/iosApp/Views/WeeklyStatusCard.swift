@@ -160,6 +160,7 @@ struct WeeklyStatusCard: View {
                             .foregroundColor(.white.opacity(0.45))
                             .frame(width: 28, height: 28)
                     }
+                    .accessibilityLabel("Apagar logs")
                 }
                 if let onExportLogs {
                     Button(action: onExportLogs) {
@@ -168,6 +169,7 @@ struct WeeklyStatusCard: View {
                             .foregroundColor(.white.opacity(0.55))
                             .frame(width: 28, height: 28)
                     }
+                    .accessibilityLabel("Exportar logs")
                 }
             }
             .padding(8)

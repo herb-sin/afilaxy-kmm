@@ -315,6 +315,7 @@ class ActViewModelWrapper: ObservableObject {
     func loadLatest() { viewModel?.loadLatest() }
     func loadHistory() { viewModel?.loadHistory() }
     func startNewTest() { viewModel?.startNewTest() }
+    func clearError() { viewModel?.clearError() }
 
     /// `answers`: as 5 respostas do ACT na ordem P1–P5 (1 a 5 cada).
     func submitTest(answers: [Int32], oralSteroidCourse4w: Bool, emergencyVisit4w: Bool) {

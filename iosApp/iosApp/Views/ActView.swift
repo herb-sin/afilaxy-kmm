@@ -85,6 +85,7 @@ struct ActView: View {
             if wrapper.state?.isSubmitted == true, let result = wrapper.state?.latestResult {
                 ActResultContent(
                     result: result,
+                    savedOffline: wrapper.state?.savedOffline == true,
                     onRedo: { startTest() }
                 )
             } else if showQuestionnaire {
@@ -99,6 +100,18 @@ struct ActView: View {
             } else {
                 ActEntryContent(latestResult: wrapper.state?.latestResult, onStart: { startTest() })
             }
+        }
+        // A tela não mostrava erro nenhum: uma falha ao salvar o teste passava calada.
+        .alert(
+            "Não foi possível salvar",
+            isPresented: Binding(
+                get: { wrapper.state?.error != nil },
+                set: { if !$0 { wrapper.clearError() } }
+            )
+        ) {
+            Button("OK", role: .cancel) { wrapper.clearError() }
+        } message: {
+            Text(wrapper.state?.error ?? "")
         }
         .alert("Refazer o teste agora?", isPresented: $showRecentWarning) {
             Button("Refazer mesmo assim") {
@@ -294,11 +307,17 @@ private struct YesNoQuestionCard: View {
 
 private struct ActResultContent: View {
     let result: AsthmaControlTestResult
+    let savedOffline: Bool
     let onRedo: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                if savedOffline {
+                    Text("Sem conexão agora: o resultado fica salvo no aparelho e é enviado quando a internet voltar.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
                 VStack(spacing: 8) {
                     Text("Seu resultado").font(.headline)
                     Text("\(result.score) pontos").font(.system(size: 40, weight: .bold))

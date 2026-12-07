@@ -128,6 +128,9 @@ RISK_FIELDS = [
     "participant", "date", "score", "level", "crises7d", "crises30d",
     "severeExacerbation12m",  # rótulo candidato do modelo supervisionado
     "aqi", "temperature", "humidity",
+    # true quando o app não conseguiu ler algum dado no cálculo (score possivelmente
+    # subestimado); vazio nos snapshots anteriores a dez/2026.
+    "incomplete",
 ]
 
 EMERGENCY_FIELDS = [

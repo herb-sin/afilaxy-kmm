@@ -1,5 +1,6 @@
 package com.afilaxy.data.repository
 
+import com.afilaxy.data.firestore.getOrNull
 import com.afilaxy.domain.model.AsthmaControlTestResult
 import com.afilaxy.domain.repository.ActRepository
 import dev.gitlive.firebase.firestore.FirebaseFirestore
@@ -72,8 +73,8 @@ class ActRepositoryImpl(
                     rescueMedicationUse = doc.get<Long>("rescueMedicationUse")?.toInt() ?: 0,
                     selfRatedControl = doc.get<Long>("selfRatedControl")?.toInt() ?: 0,
                     score = doc.get<Long>("score")?.toInt() ?: 0,
-                    oralSteroidCourse4w = try { doc.get<Boolean?>("oralSteroidCourse4w") } catch (e: Exception) { null },
-                    emergencyVisit4w = try { doc.get<Boolean?>("emergencyVisit4w") } catch (e: Exception) { null }
+                    oralSteroidCourse4w = doc.getOrNull<Boolean>("oralSteroidCourse4w"),
+                    emergencyVisit4w = doc.getOrNull<Boolean>("emergencyVisit4w")
                 )
             } catch (e: Exception) { null }
         }

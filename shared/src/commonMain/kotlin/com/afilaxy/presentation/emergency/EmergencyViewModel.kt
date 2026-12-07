@@ -99,7 +99,7 @@ class EmergencyViewModel(
     
     fun onCreateEmergency() {
         viewModelScope.coroutineScope.launch {
-            _state.update { it.copy(isCreatingEmergency = true, error = null) }
+            _state.update { it.copy(isCreatingEmergency = true, error = null, creationOffline = false) }
             try {
                 // Obter localização
                 val location = locationRepository.getCurrentLocation()
@@ -146,7 +146,12 @@ class EmergencyViewModel(
                     .onFailure { exception ->
                         com.afilaxy.util.Logger.e("EmergencyViewModel", "onCreateEmergency failed: ${exception.message}", exception)
                         _state.update {
-                            it.copy(isCreatingEmergency = false, error = exception.message ?: "Erro ao criar emergência")
+                            it.copy(
+                                isCreatingEmergency = false,
+                                error = exception.message ?: "Erro ao criar emergência",
+                                // A tela troca a mensagem pequena por um aviso para ligar 192.
+                                creationOffline = exception is com.afilaxy.domain.model.EmergencyOfflineException
+                            )
                         }
                     }
             } catch (e: Exception) {

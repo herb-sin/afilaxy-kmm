@@ -93,6 +93,7 @@ struct ChatView: View {
                 } label: {
                     Image(systemName: "paperplane.fill")
                 }
+                .accessibilityLabel("Enviar mensagem")
                 .disabled(messageText.trimmingCharacters(in: .whitespaces).isEmpty || isResolved)
             }
             .padding(8)
@@ -108,6 +109,7 @@ struct ChatView: View {
                 } label: {
                     Image(systemName: "chevron.left")
                 }
+                .accessibilityLabel("Voltar")
             }
             // Botão SAMU — só visível para o requester (quem está em crise)
             if !isResolved && isRequester {
