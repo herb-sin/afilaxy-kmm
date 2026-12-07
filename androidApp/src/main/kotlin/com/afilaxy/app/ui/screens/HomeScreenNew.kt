@@ -91,19 +91,20 @@ fun HomeScreenNew(
     var helperSyncedOnce by rememberSaveable { mutableStateOf(false) }
     var showHelperPermission by remember { mutableStateOf(false) }
     var showHelperConsentDialog by remember { mutableStateOf(false) }
-    var showNps by remember { mutableStateOf(false) }
+    var npsEligible by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     val today = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
 
-    // NPS: exibe uma vez, 7 dias após a primeira emergência
+    // NPS: uma vez, 7 dias após a primeira emergência e nunca nos 7 dias seguintes a um
+    // pedido de ajuda (perguntar se recomendaria o app logo depois de uma crise é
+    // insensível e distorce a nota). Sem registro da última, vale a primeira.
     LaunchedEffect(Unit) {
-        val firstAtStr = prefsRepo.getString("first_emergency_at", null) ?: return@LaunchedEffect
-        val firstAt = firstAtStr.toLongOrNull() ?: return@LaunchedEffect
+        val firstAt = prefsRepo.getString("first_emergency_at", null)?.toLongOrNull() ?: return@LaunchedEffect
+        val lastAt = prefsRepo.getString("last_emergency_at", null)?.toLongOrNull() ?: firstAt
         val npsShown = prefsRepo.getBoolean("nps_shown", false)
         val sevenDaysMs = 7L * 24 * 60 * 60 * 1000
-        if (!npsShown && System.currentTimeMillis() - firstAt >= sevenDaysMs) {
-            showNps = true
-        }
+        val now = System.currentTimeMillis()
+        npsEligible = !npsShown && now - firstAt >= sevenDaysMs && now - lastAt >= sevenDaysMs
     }
 
     // Acompanhamento pós-crise: pedidos sem resposta entre 60 min e 48 h, lidos do próprio
@@ -362,6 +363,24 @@ fun HomeScreenNew(
             }
         }
 
+        // Pesquisa de recomendação (NPS) — card, não diálogo: um diálogo cobria o
+        // "Solicitar Ajuda". Fica abaixo do SOS e some durante um pedido ou acompanhamento.
+        if (npsEligible && !emergencyState.hasActiveEmergency && !showPostCrisisCard) {
+            item(key = "nps") {
+                NpsCard(
+                    onSubmit = { score ->
+                        npsEligible = false
+                        prefsRepo.putBoolean("nps_shown", true)
+                        scope.launch { reviewRepo.submitNps(score) }
+                    },
+                    onDismiss = {
+                        npsEligible = false
+                        prefsRepo.putBoolean("nps_shown", true)
+                    }
+                )
+            }
+        }
+
         // Suporte Rápido — SAMU 192, Protocolo de Crise, Relatório de Saúde, Meu Controle, Guia de bombinha, Farmácias 24h, Autocuidado, Comunidade
         item {
             HomeSupportLinksSection(
@@ -442,21 +461,6 @@ fun HomeScreenNew(
                 }) {
                     Text("Cancelar")
                 }
-            }
-        )
-    }
-
-    // NPS: exibido uma única vez, 7 dias após a primeira emergência
-    if (showNps) {
-        NpsDialog(
-            onSubmit = { score ->
-                showNps = false
-                prefsRepo.putBoolean("nps_shown", true)
-                scope.launch { reviewRepo.submitNps(score) }
-            },
-            onDismiss = {
-                showNps = false
-                prefsRepo.putBoolean("nps_shown", true)
             }
         )
     }
@@ -709,7 +713,8 @@ private fun HomeCheckInCard(type: String, onNavigate: () -> Unit) {
     val isMorning = type == "MORNING"
     val emoji = if (isMorning) "💊" else "🌙"
     val title = if (isMorning) "Check-in Matinal" else "Check-in Noturno"
-    val subtitle = if (isMorning) "Você está com sua bombinha hoje?" else "Você teve crise hoje?"
+    // Mesma pergunta que abre cada formulário (o matinal pergunta sobre humor, energia e sono).
+    val subtitle = if (isMorning) "Como foi sua noite e manhã?" else "Como foi seu dia?"
     Surface(
         onClick = onNavigate,
         shape = RoundedCornerShape(16.dp),
@@ -1010,59 +1015,58 @@ private fun HomeSupportLinkRow(
     }
 }
 
-// ── NPS Dialog ────────────────────────────────────────────────────────────────
+// ── NPS Card ──────────────────────────────────────────────────────────────────
 
 @Composable
-private fun NpsDialog(
+private fun NpsCard(
     onSubmit: (score: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selected by remember { mutableStateOf(-1) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Você recomendaria o Afilaxy?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "De 0 (pouco provável) a 10 (com certeza).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (i in 0..5) NpsScoreButton(i, selected) { selected = i }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (i in 6..10) NpsScoreButton(i, selected) { selected = i }
-                    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                "Você recomendaria o Afilaxy?",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (i in 0..5) NpsScoreButton(i, selected) { selected = i }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (i in 6..10) NpsScoreButton(i, selected) { selected = i }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { if (selected >= 0) onSubmit(selected) else onDismiss() },
-                enabled = selected >= 0
-            ) { Text("Enviar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Pular") }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("0 = pouco provável", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("10 = com certeza", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(modifier = Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onDismiss) { Text("Agora não") }
+                Button(onClick = { onSubmit(selected) }, enabled = selected >= 0) { Text("Enviar") }
+            }
         }
-    )
+    }
 }
 
+// Todas as notas com a mesma cor: colorir por faixa (detrator/neutro/promotor) revela a
+// classificação do NPS e puxa a resposta.
 @Composable
 private fun NpsScoreButton(score: Int, selected: Int, onSelect: () -> Unit) {
     val isSelected = score == selected
     Surface(
         onClick = onSelect,
         shape = RoundedCornerShape(8.dp),
-        color = when {
-            isSelected -> MaterialTheme.colorScheme.primary
-            score <= 6 -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-            score <= 8 -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-            else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-        },
+        color = if (isSelected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.size(40.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -1070,7 +1074,7 @@ private fun NpsScoreButton(score: Int, selected: Int, onSelect: () -> Unit) {
                 text = score.toString(),
                 style = MaterialTheme.typography.labelMedium,
                 color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface,
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
             )
         }

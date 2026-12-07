@@ -46,11 +46,14 @@ fun EmergencyRequestScreen(
     val prefs: PreferencesRepository = koinInject()
     val scope = rememberCoroutineScope()
 
-    // Grava timestamp da primeira emergência para NPS timing
+    // Timestamps para o momento da pesquisa de recomendação (NPS): a primeira emergência
+    // define quando ela pode aparecer; a última impede que apareça logo depois de uma crise.
     LaunchedEffect(Unit) {
+        val now = System.currentTimeMillis().toString()
         if (prefs.getString("first_emergency_at", null) == null) {
-            prefs.putString("first_emergency_at", System.currentTimeMillis().toString())
+            prefs.putString("first_emergency_at", now)
         }
+        prefs.putString("last_emergency_at", now)
     }
 
     // Gravidade selecionada pelo usuário enquanto aguarda o helper

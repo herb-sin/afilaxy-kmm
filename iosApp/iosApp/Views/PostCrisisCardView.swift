@@ -149,7 +149,9 @@ struct PostCrisisCardView: View {
 
             Text(visited
                  ? "Depois de uma crise que precisou de pronto-socorro ou internação, o ideal é passar por uma consulta de revisão nos próximos dias. Leve o seu relatório do Afilaxy. No SUS, comece pela sua UBS: ela pode encaminhar para pneumologia."
-                 : "Mesmo assim, toda crise é um sinal. O Teste de Controle da Asma mostra em 1 minuto se o seu tratamento pode precisar de ajuste.")
+                 : actDue
+                    ? "Mesmo assim, toda crise é um sinal. O Teste de Controle da Asma mostra em 1 minuto se o seu tratamento pode precisar de ajuste."
+                    : "Mesmo assim, toda crise é um sinal. Seu Teste de Controle da Asma está em dia: leve o relatório do Afilaxy na próxima consulta para o médico acompanhar suas crises.")
                 .font(.subheadline)
                 .foregroundColor(fg)
                 .fixedSize(horizontal: false, vertical: true)

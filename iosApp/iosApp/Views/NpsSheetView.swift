@@ -1,24 +1,19 @@
 import SwiftUI
 
-struct NpsSheetView: View {
+/// Pesquisa de recomendação (NPS) exibida como card na Home, abaixo do "Solicitar Ajuda".
+/// Era uma folha (sheet), que cobria o botão de emergência até ser fechada.
+struct NpsCardView: View {
     var onSubmit: (Int) -> Void
     var onSkip: () -> Void
     @State private var selected = -1
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 28) {
-                VStack(spacing: 8) {
-                    Text("Você recomendaria o Afilaxy?")
-                        .font(.title3).bold()
-                    Text("De 0 (pouco provável) a 10 (com certeza).")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .padding(.top, 24)
+        AfilaxyCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Você recomendaria o Afilaxy?")
+                    .font(.headline)
 
-                VStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         ForEach(0...5, id: \.self) { i in npsButton(i) }
                     }
@@ -27,22 +22,28 @@ struct NpsSheetView: View {
                     }
                 }
 
-                Spacer()
+                HStack {
+                    Text("0 = pouco provável")
+                    Spacer()
+                    Text("10 = com certeza")
+                }
+                .font(.caption)
+                .foregroundColor(.secondary)
 
-                HStack(spacing: 20) {
-                    Button("Pular") { onSkip() }
+                HStack(spacing: 16) {
+                    Spacer()
+                    Button("Agora não") { onSkip() }
                         .foregroundColor(.secondary)
-                    Button("Enviar") { onSubmit(max(0, selected)) }
+                    Button("Enviar") { onSubmit(selected) }
                         .buttonStyle(.borderedProminent)
                         .disabled(selected < 0)
                 }
-                .padding(.bottom, 32)
             }
-            .padding(.horizontal)
-            .navigationBarTitleDisplayMode(.inline)
         }
     }
 
+    // Todas as notas com a mesma cor: colorir por faixa (detrator/neutro/promotor) revela a
+    // classificação do NPS e puxa a resposta.
     @ViewBuilder
     private func npsButton(_ score: Int) -> some View {
         let isSelected = score == selected
@@ -52,12 +53,10 @@ struct NpsSheetView: View {
                 .frame(width: 40, height: 40)
                 .background(
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(isSelected ? Color.accentColor :
-                              score <= 6  ? Color.red.opacity(0.15) :
-                              score <= 8  ? Color.orange.opacity(0.15) :
-                                            Color.green.opacity(0.15))
+                        .fill(isSelected ? Color.accentColor : Color(.secondarySystemFill))
                 )
                 .foregroundColor(isSelected ? .white : .primary)
         }
+        .buttonStyle(.plain)
     }
 }

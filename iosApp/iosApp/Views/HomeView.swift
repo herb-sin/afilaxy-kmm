@@ -118,6 +118,22 @@ struct HomeView: View {
                     actReminderCard
                 }
 
+                // Pesquisa de recomendação (NPS) — card, não folha: a folha cobria o
+                // "Solicitar Ajuda". Some durante um pedido ou acompanhamento pós-crise.
+                if showNps && container.emergency.state?.hasActiveEmergency != true && !showPostCrisisCard {
+                    NpsCardView(
+                        onSubmit: { score in
+                            npsShown = true
+                            showNps = false
+                            submitNps(score: score)
+                        },
+                        onSkip: {
+                            npsShown = true
+                            showNps = false
+                        }
+                    )
+                }
+
                 // Support Links
                 supportLinksSection
             }
@@ -190,19 +206,6 @@ struct HomeView: View {
             }
         }
         .onDisappear { statsListener?.remove() }
-        .sheet(isPresented: $showNps) {
-            NpsSheetView(
-                onSubmit: { score in
-                    npsShown = true
-                    showNps = false
-                    submitNps(score: score)
-                },
-                onSkip: {
-                    npsShown = true
-                    showNps = false
-                }
-            )
-        }
         .sheet(isPresented: $showReportExport) {
             HealthReportExportView()
         }
@@ -270,7 +273,7 @@ struct HomeView: View {
 
         // Manhã a partir das 5h: de madrugada a resposta ocuparia o check-in do dia (ver HomeScreenNew.kt)
         if (5..<14).contains(hour) && morningDoneDate != today {
-            // Matinal: pergunta sobre bombinha (oculta se já respondido hoje)
+            // Matinal: humor, energia e sono (oculta se já respondido hoje)
             Button {
                 navigationPath.append(AppRoute.checkIn("MORNING"))
             } label: {
@@ -281,7 +284,7 @@ struct HomeView: View {
                         Text("Check-in Matinal")
                             .font(.subheadline.bold())
                             .foregroundColor(.white)
-                        Text("Você está com sua bombinha hoje?")
+                        Text("Como foi sua noite e manhã?")
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.8))
                     }
@@ -311,7 +314,7 @@ struct HomeView: View {
                         Text("Check-in Noturno")
                             .font(.subheadline.bold())
                             .foregroundColor(.white)
-                        Text("Teve alguma crise hoje?")
+                        Text("Como foi seu dia?")
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.8))
                     }
@@ -787,14 +790,17 @@ struct PendingEmergencyRow: View {
 
 extension HomeView {
 
+    /// Uma vez, 7 dias após a primeira emergência e nunca nos 7 dias seguintes a um pedido
+    /// de ajuda (perguntar se recomendaria o app logo depois de uma crise é insensível e
+    /// distorce a nota). Sem registro da última, vale a primeira — igual ao Android.
     private func checkNps() {
         guard !npsShown else { return }
         guard let firstAtStr = UserDefaults.standard.string(forKey: "first_emergency_at"),
               let firstAt = Double(firstAtStr) else { return }
+        let lastAt = UserDefaults.standard.string(forKey: "last_emergency_at").flatMap(Double.init) ?? firstAt
         let sevenDaysMs: Double = 7 * 24 * 60 * 60 * 1000
-        if Date().timeIntervalSince1970 * 1000 - firstAt >= sevenDaysMs {
-            showNps = true
-        }
+        let nowMs = Date().timeIntervalSince1970 * 1000
+        showNps = nowMs - firstAt >= sevenDaysMs && nowMs - lastAt >= sevenDaysMs
     }
 
     private func submitNps(score: Int) {

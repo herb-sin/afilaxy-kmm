@@ -198,14 +198,21 @@ private fun FollowUpContent(
                     fontWeight = FontWeight.Bold
                 )
             }
+            // O texto acompanha a ação principal: com o ACT em dia, o botão em destaque é o
+            // relatório, e o texto não pode continuar pedindo o teste.
             Text(
-                if (visited)
-                    "Depois de uma crise que precisou de pronto-socorro ou internação, o ideal é " +
-                        "passar por uma consulta de revisão nos próximos dias. Leve o seu relatório do " +
-                        "Afilaxy. No SUS, comece pela sua UBS: ela pode encaminhar para pneumologia."
-                else
-                    "Mesmo assim, toda crise é um sinal. O Teste de Controle da Asma mostra em " +
-                        "1 minuto se o seu tratamento pode precisar de ajuste.",
+                when {
+                    visited ->
+                        "Depois de uma crise que precisou de pronto-socorro ou internação, o ideal é " +
+                            "passar por uma consulta de revisão nos próximos dias. Leve o seu relatório do " +
+                            "Afilaxy. No SUS, comece pela sua UBS: ela pode encaminhar para pneumologia."
+                    actDue ->
+                        "Mesmo assim, toda crise é um sinal. O Teste de Controle da Asma mostra em " +
+                            "1 minuto se o seu tratamento pode precisar de ajuste."
+                    else ->
+                        "Mesmo assim, toda crise é um sinal. Seu Teste de Controle da Asma está em dia: " +
+                            "leve o relatório do Afilaxy na próxima consulta para o médico acompanhar suas crises."
+                },
                 style = MaterialTheme.typography.bodyMedium
             )
 

@@ -46,12 +46,8 @@ struct EmergencyView: View {
         if locationManager.hasPermission {
             LocationManagerBridge.shared.start()
             if locationManager.currentLocation != nil {
-                // Grava timestamp da primeira emergência para NPS timing
-                if UserDefaults.standard.string(forKey: "first_emergency_at") == nil {
-                    let nowMs = String(Int64(Date().timeIntervalSince1970 * 1000))
-                    UserDefaults.standard.set(nowMs, forKey: "first_emergency_at")
-                }
                 FileLogger.shared.write(level: "INFO", tag: "EmergencyView", message: "using cached location — calling onCreateEmergency")
+                recordEmergencyTimestamps()
                 container.emergency.vm?.onCreateEmergency()
             } else {
                 FileLogger.shared.write(level: "INFO", tag: "EmergencyView", message: "no cached location — fetching async")
@@ -59,6 +55,7 @@ struct EmergencyView: View {
                     _ = await locationManager.fetchCurrentLocation()
                     await MainActor.run {
                         FileLogger.shared.write(level: "INFO", tag: "EmergencyView", message: "async fetch done — calling onCreateEmergency")
+                        recordEmergencyTimestamps()
                         container.emergency.vm?.onCreateEmergency()
                     }
                 }
@@ -75,10 +72,22 @@ struct EmergencyView: View {
                         return
                     }
                     FileLogger.shared.write(level: "INFO", tag: "EmergencyView", message: "permission granted — calling onCreateEmergency after wait")
+                    recordEmergencyTimestamps()
                     container.emergency.vm?.onCreateEmergency()
                 }
             }
         }
+    }
+
+    // Timestamps para o momento da pesquisa de recomendação (NPS): a primeira emergência
+    // define quando ela pode aparecer; a última impede que apareça logo depois de uma crise.
+    // Antes só o caminho com localização em cache gravava a primeira.
+    private func recordEmergencyTimestamps() {
+        let nowMs = String(Int64(Date().timeIntervalSince1970 * 1000))
+        if UserDefaults.standard.string(forKey: "first_emergency_at") == nil {
+            UserDefaults.standard.set(nowMs, forKey: "first_emergency_at")
+        }
+        UserDefaults.standard.set(nowMs, forKey: "last_emergency_at")
     }
 
     // Cancela emergência via Firestore nativo — evita SIGABRT do KMM no iOS
