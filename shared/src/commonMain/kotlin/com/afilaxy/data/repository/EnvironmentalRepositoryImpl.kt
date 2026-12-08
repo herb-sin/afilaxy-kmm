@@ -17,8 +17,9 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
 import com.afilaxy.util.last7DayUtcKeys
 import com.afilaxy.util.sumRollingDays
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.round
 import kotlinx.coroutines.CoroutineScope
@@ -285,7 +286,7 @@ class EnvironmentalRepositoryImpl(
 
             // Mês atual → sazonalidade
             val month = Clock.System.now()
-                .toLocalDateTime(TimeZone.currentSystemDefault()).monthNumber
+                .toLocalDateTime(TimeZone.currentSystemDefault()).month.number
 
             val riskScore = RiskScoreEngine.calculate(
                 env = env,

@@ -36,7 +36,6 @@ import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import org.koin.android.ext.android.get
-import org.koin.androidx.compose.KoinAndroidContext
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
@@ -96,63 +95,61 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            KoinAndroidContext {
-                val darkTheme = when (ThemeState.preference) {
-                    "dark" -> true
-                    "light" -> false
-                    else -> isSystemInDarkTheme()
-                }
-                AflixyTheme(darkTheme = darkTheme) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                    ) {
-                        val authResolved = remember { mutableStateOf(false) }
-                        val startDestination = remember { mutableStateOf<String?>(null) }
+            val darkTheme = when (ThemeState.preference) {
+                "dark" -> true
+                "light" -> false
+                else -> isSystemInDarkTheme()
+            }
+            AflixyTheme(darkTheme = darkTheme) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    val authResolved = remember { mutableStateOf(false) }
+                    val startDestination = remember { mutableStateOf<String?>(null) }
 
-                        DisposableEffect(Unit) {
-                            val auth = FirebaseAuth.getInstance()
-                            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-                                if (!authResolved.value) {
-                                    val user = firebaseAuth.currentUser
-                                    val pending = pendingDestination.value
-                                    val usedPending = user != null && pending != null
-                                    startDestination.value = when {
-                                        usedPending -> pending
-                                        user != null -> AppRoutes.HOME
-                                        else -> AppRoutes.LOGIN
-                                    }
-                                    // Consome o destino pendente para que o LaunchedEffect do
-                                    // NavGraph não navegue de novo para o mesmo startDestination.
-                                    if (usedPending) pendingDestination.value = null
-                                    authResolved.value = true
-                                }
-                                // Fora do bloco acima de propósito: cobre sessão restaurada
-                                // no cold start (listener 1) e login fresco (listener 2).
-                                if (firebaseAuth.currentUser != null) {
-                                    maybeRequestNotificationPermission()
-                                }
-                            }
-                            auth.addAuthStateListener(listener)
-                            onDispose { auth.removeAuthStateListener(listener) }
-                        }
-
-                        // Timeout: se App Check bloquear o AuthStateListener, navega para Login após 5s
-                        LaunchedEffect(Unit) {
-                            delay(5_000)
+                    DisposableEffect(Unit) {
+                        val auth = FirebaseAuth.getInstance()
+                        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
                             if (!authResolved.value) {
-                                startDestination.value = AppRoutes.LOGIN
+                                val user = firebaseAuth.currentUser
+                                val pending = pendingDestination.value
+                                val usedPending = user != null && pending != null
+                                startDestination.value = when {
+                                    usedPending -> pending
+                                    user != null -> AppRoutes.HOME
+                                    else -> AppRoutes.LOGIN
+                                }
+                                // Consome o destino pendente para que o LaunchedEffect do
+                                // NavGraph não navegue de novo para o mesmo startDestination.
+                                if (usedPending) pendingDestination.value = null
                                 authResolved.value = true
                             }
+                            // Fora do bloco acima de propósito: cobre sessão restaurada
+                            // no cold start (listener 1) e login fresco (listener 2).
+                            if (firebaseAuth.currentUser != null) {
+                                maybeRequestNotificationPermission()
+                            }
                         }
+                        auth.addAuthStateListener(listener)
+                        onDispose { auth.removeAuthStateListener(listener) }
+                    }
 
-                        if (authResolved.value) {
-                            NavGraph(
-                                startDestination = startDestination.value,
-                                emergencyViewModel = emergencyViewModel,
-                                pendingDestination = pendingDestination
-                            )
+                    // Timeout: se App Check bloquear o AuthStateListener, navega para Login após 5s
+                    LaunchedEffect(Unit) {
+                        delay(5_000)
+                        if (!authResolved.value) {
+                            startDestination.value = AppRoutes.LOGIN
+                            authResolved.value = true
                         }
+                    }
+
+                    if (authResolved.value) {
+                        NavGraph(
+                            startDestination = startDestination.value,
+                            emergencyViewModel = emergencyViewModel,
+                            pendingDestination = pendingDestination
+                        )
                     }
                 }
             }

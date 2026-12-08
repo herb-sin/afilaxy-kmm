@@ -157,8 +157,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     
     // Koin
-    implementation("io.insert-koin:koin-android:3.5.6")
-    implementation("io.insert-koin:koin-androidx-compose:3.5.6")
+    implementation("io.insert-koin:koin-android:4.2.2")
+    implementation("io.insert-koin:koin-androidx-compose:4.2.2")
     
     // Base dos ViewModels do shared (sucessora estável do kmm-viewmodel)
     implementation("com.rickclephas.kmp:kmp-observableviewmodel-core:1.1.0")
