@@ -1,3 +1,6 @@
+// Import explícito: dentro de android {}, "java" é a extensão Java do Gradle, não o pacote.
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinAndroid)
@@ -15,7 +18,7 @@ android {
         targetSdk = 36
 
         // Leitura única do local.properties para todo o defaultConfig
-        val properties = java.util.Properties()
+        val properties = Properties()
         val localPropertiesFile = rootProject.file("local.properties")
         if (localPropertiesFile.exists()) {
             localPropertiesFile.inputStream().use { properties.load(it) }
@@ -65,7 +68,7 @@ android {
             }
             
             // Signing config from local.properties
-            val properties = java.util.Properties()
+            val properties = Properties()
             val localPropertiesFile = rootProject.file("local.properties")
             if (localPropertiesFile.exists()) {
                 localPropertiesFile.inputStream().use { properties.load(it) }
