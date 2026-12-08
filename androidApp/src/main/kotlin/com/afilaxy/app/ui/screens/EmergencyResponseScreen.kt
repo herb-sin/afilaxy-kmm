@@ -16,14 +16,14 @@ import androidx.navigation.NavController
 import com.afilaxy.app.R
 import com.afilaxy.presentation.emergency.EmergencyViewModel
 import com.afilaxy.util.FileLogger
-import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EmergencyResponseScreen(
     navController: NavController,
     emergencyId: String,
-    viewModel: EmergencyViewModel = koinViewModel()
+    viewModel: EmergencyViewModel = koinInject()
 ) {
     val state by viewModel.state.collectAsState()
     var secondsLeft by remember { mutableStateOf(180) }

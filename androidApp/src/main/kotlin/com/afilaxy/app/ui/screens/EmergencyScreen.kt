@@ -20,7 +20,7 @@ import com.afilaxy.app.R
 import com.afilaxy.app.ui.components.RequestLocationPermission
 import com.afilaxy.presentation.emergency.EmergencyViewModel
 import com.afilaxy.util.FileLogger
-import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 /**
  * Tela de Emergência
@@ -31,7 +31,7 @@ import org.koin.androidx.compose.koinViewModel
 fun EmergencyScreen(
     onNavigateBack: () -> Unit,
     onNavigateToRequest: (String) -> Unit,
-    viewModel: EmergencyViewModel = koinViewModel()
+    viewModel: EmergencyViewModel = koinInject()
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
