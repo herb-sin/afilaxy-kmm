@@ -132,7 +132,10 @@ kotlin {
 
 android {
     namespace = "com.afilaxy.shared"
-    compileSdk = 36
+    compileSdk {
+        // Mesmo SDK do androidApp (37.1)
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         minSdk = 23
     }
