@@ -24,6 +24,7 @@ import com.afilaxy.presentation.auth.AuthViewModel
 import com.afilaxy.presentation.history.HistoryFilter
 import com.afilaxy.presentation.history.HistoryViewModel
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -32,7 +33,7 @@ import java.util.*
 fun HistoryScreenNew(
     onNavigateBack: () -> Unit,
     viewModel: HistoryViewModel = koinViewModel(),
-    authViewModel: AuthViewModel = koinViewModel()
+    authViewModel: AuthViewModel = koinInject()
 ) {
     val state by viewModel.state.collectAsState()
     val authState by authViewModel.state.collectAsState()

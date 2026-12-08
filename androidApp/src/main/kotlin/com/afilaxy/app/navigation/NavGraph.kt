@@ -30,7 +30,6 @@ import com.afilaxy.presentation.auth.AuthViewModel
 import com.afilaxy.presentation.emergency.EmergencyViewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import kotlinx.coroutines.launch
 
@@ -45,7 +44,7 @@ fun NavGraph(
     val navController = rememberNavController()
     val prefs: PreferencesRepository = koinInject()
     val authRepository: AuthRepository = koinInject()
-    val authViewModel: AuthViewModel = koinViewModel()
+    val authViewModel: AuthViewModel = koinInject()
     val authState by authViewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
@@ -482,7 +481,7 @@ fun NavGraph(
                     }
                 },
                 onNavigateBack = { navController.popBackStack() },
-                viewModel = emergencyViewModel ?: koinViewModel()
+                viewModel = emergencyViewModel ?: koinInject()
             )
         }
 
@@ -494,7 +493,7 @@ fun NavGraph(
             EmergencyRequestScreen(
                 emergencyId = emergencyId,
                 navController = navController,
-                viewModel = emergencyViewModel ?: koinViewModel(),
+                viewModel = emergencyViewModel ?: koinInject(),
                 alreadyInChat = { id -> id in chatNavigatedIds.value }
             )
         }
@@ -507,7 +506,7 @@ fun NavGraph(
             EmergencyResponseScreen(
                 emergencyId = emergencyId,
                 navController = navController,
-                viewModel = emergencyViewModel ?: koinViewModel()
+                viewModel = emergencyViewModel ?: koinInject()
             )
         }
         

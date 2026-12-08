@@ -26,7 +26,6 @@ import com.afilaxy.presentation.emergency.EmergencyViewModel
 import com.afilaxy.util.FileLogger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,7 +33,7 @@ import org.koin.compose.koinInject
 fun EmergencyRequestScreen(
     navController: NavController,
     emergencyId: String,
-    viewModel: EmergencyViewModel = koinViewModel(),
+    viewModel: EmergencyViewModel = koinInject(),
     // Guard externo: injeta o set de chatNavigatedIds do NavGraph para bloquear
     // uma segunda instância da tela (criada por FCM tardio ou recomposição do
     // EmergencyScreen) que tente navegar para um chat já aberto.

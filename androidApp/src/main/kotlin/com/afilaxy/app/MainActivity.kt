@@ -37,11 +37,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import org.koin.android.ext.android.get
 import org.koin.androidx.compose.KoinAndroidContext
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
 
-    private val emergencyViewModel: EmergencyViewModel by viewModel()
+    private val emergencyViewModel: EmergencyViewModel by inject()
 
     // Destino pendente de navegação (preenchido por onCreate ou onNewIntent)
     private val pendingDestination = mutableStateOf<String?>(null)

@@ -23,7 +23,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.afilaxy.presentation.auth.AuthViewModel
-import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 /**
  * Tela de Registro de Novo Usuário
@@ -34,7 +34,7 @@ import org.koin.androidx.compose.koinViewModel
 fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
     onBackClick: () -> Unit,
-    viewModel: AuthViewModel = koinViewModel()
+    viewModel: AuthViewModel = koinInject()
 ) {
     val state by viewModel.state.collectAsState()
     val focusManager = LocalFocusManager.current

@@ -77,8 +77,8 @@ fun HomeScreenNew(
     onNavigateToAct: () -> Unit = {},
     onNavigateToInhalerGuide: () -> Unit = {},
     onLogout: () -> Unit = {},
-    viewModel: EmergencyViewModel = koinViewModel(),
-    authViewModel: AuthViewModel = koinViewModel(),
+    viewModel: EmergencyViewModel = koinInject(),
+    authViewModel: AuthViewModel = koinInject(),
     actViewModel: com.afilaxy.presentation.act.ActViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
