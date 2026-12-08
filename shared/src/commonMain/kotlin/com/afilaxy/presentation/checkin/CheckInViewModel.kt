@@ -10,8 +10,8 @@ import com.afilaxy.domain.repository.HealthRepository
 import com.afilaxy.domain.repository.LocationRepository
 import com.afilaxy.domain.model.getCurrentTimeMillis
 import com.afilaxy.util.Logger
-import com.rickclephas.kmm.viewmodel.KMMViewModel
-import com.rickclephas.kmm.viewmodel.coroutineScope
+import com.rickclephas.kmp.observableviewmodel.ViewModel
+import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +53,7 @@ class CheckInViewModel(
     // Opcionais para os testes antigos; o Koin injeta os dois.
     private val environmentalRepository: EnvironmentalRepository? = null,
     private val locationRepository: LocationRepository? = null
-) : KMMViewModel() {
+) : ViewModel() {
 
     private val _state = MutableStateFlow(CheckInState())
     val state: StateFlow<CheckInState> = _state.asStateFlow()

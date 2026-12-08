@@ -3,8 +3,8 @@ package com.afilaxy.presentation.risk
 import com.afilaxy.domain.model.RiskScore
 import com.afilaxy.domain.repository.AuthRepository
 import com.afilaxy.domain.repository.EnvironmentalRepository
-import com.rickclephas.kmm.viewmodel.KMMViewModel
-import com.rickclephas.kmm.viewmodel.coroutineScope
+import com.rickclephas.kmp.observableviewmodel.ViewModel
+import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +20,7 @@ data class RiskState(
 class RiskViewModel(
     private val environmentalRepository: EnvironmentalRepository,
     private val authRepository: AuthRepository
-) : KMMViewModel() {
+) : ViewModel() {
 
     private val _state = MutableStateFlow(RiskState())
     val state: StateFlow<RiskState> = _state.asStateFlow()

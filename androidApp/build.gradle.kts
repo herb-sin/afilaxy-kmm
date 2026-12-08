@@ -163,8 +163,8 @@ dependencies {
     implementation("io.insert-koin:koin-android:3.5.6")
     implementation("io.insert-koin:koin-androidx-compose:3.5.6")
     
-    // KMM ViewModel — ALPHA-16 mantido: migração para 2.x requer refactor de API (tech debt)
-    implementation("com.rickclephas.kmm:kmm-viewmodel-core:1.0.0-ALPHA-21")
+    // Base dos ViewModels do shared (sucessora estável do kmm-viewmodel)
+    implementation("com.rickclephas.kmp:kmp-observableviewmodel-core:1.1.0")
     
     // Firebase (Android specific). A gitlive 2.8 (shared) publica o BoM 34.18; aqui fica o 34.19.
     implementation(platform("com.google.firebase:firebase-bom:34.19.0"))

@@ -4,8 +4,8 @@ import com.afilaxy.domain.model.User
 import com.afilaxy.domain.repository.AuthRepository
 import com.afilaxy.domain.validation.Validator
 import com.afilaxy.util.Logger
-import com.rickclephas.kmm.viewmodel.KMMViewModel
-import com.rickclephas.kmm.viewmodel.coroutineScope
+import com.rickclephas.kmp.observableviewmodel.ViewModel
+import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +29,7 @@ data class AuthState(
  */
 class AuthViewModel(
     private val authRepository: AuthRepository
-) : KMMViewModel() {
+) : ViewModel() {
     
     private val _state = MutableStateFlow(AuthState())
     val state: StateFlow<AuthState> = _state.asStateFlow()

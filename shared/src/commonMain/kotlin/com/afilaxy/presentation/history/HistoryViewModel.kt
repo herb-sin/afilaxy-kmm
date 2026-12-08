@@ -2,8 +2,8 @@ package com.afilaxy.presentation.history
 
 import com.afilaxy.domain.repository.AuthRepository
 import com.afilaxy.domain.repository.EmergencyRepository
-import com.rickclephas.kmm.viewmodel.KMMViewModel
-import com.rickclephas.kmm.viewmodel.coroutineScope
+import com.rickclephas.kmp.observableviewmodel.ViewModel
+import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 class HistoryViewModel(
     private val emergencyRepository: EmergencyRepository,
     private val authRepository: AuthRepository
-) : KMMViewModel() {
+) : ViewModel() {
     
     private val _state = MutableStateFlow(HistoryState())
     val state: StateFlow<HistoryState> = _state.asStateFlow()

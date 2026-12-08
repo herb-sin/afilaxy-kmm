@@ -5,8 +5,8 @@ import com.afilaxy.domain.model.EmergencyStatus
 import com.afilaxy.domain.usecase.CreateEmergencyUseCase
 import com.afilaxy.domain.repository.EmergencyRepository
 import com.afilaxy.domain.repository.LocationRepository
-import com.rickclephas.kmm.viewmodel.KMMViewModel
-import com.rickclephas.kmm.viewmodel.coroutineScope
+import com.rickclephas.kmp.observableviewmodel.ViewModel
+import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +21,7 @@ class EmergencyViewModel(
     private val emergencyRepository: EmergencyRepository,
     private val locationRepository: LocationRepository,
     private val createEmergencyUseCase: CreateEmergencyUseCase
-) : KMMViewModel() {
+) : ViewModel() {
     private companion object {
         const val HELPER_RADIUS_KM = 0.25           // 250 metros
         const val OBSERVER_RETRY_DELAY_MS = 3_000L  // 3 segundos entre tentativas
