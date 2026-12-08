@@ -90,8 +90,13 @@ jobs:
           # Remove projeto antigo para forçar regeneração
           rm -rf iosApp.xcodeproj
           xcodegen generate
-          # Força versão correta no Info.plist gerado
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.0" iosApp/Info.plist
+          # Versão do app: fonte única é o MARKETING_VERSION do project.yml
+          APP_VERSION=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"?([0-9.]+)"?.*/\1/p' project.yml | head -1)
+          if [ -z "$APP_VERSION" ]; then
+            echo "❌ MARKETING_VERSION não encontrado no project.yml"
+            exit 1
+          fi
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VERSION" iosApp/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" iosApp/Info.plist
           # Verifica versão gerada
           echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' iosApp/Info.plist)"
