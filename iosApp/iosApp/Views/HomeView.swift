@@ -270,9 +270,10 @@ struct HomeView: View {
     private var checkInCard: some View {
         let hour = Calendar.current.component(.hour, from: Date())
         let today = todayKey
-
-        // Manhã a partir das 5h: de madrugada a resposta ocuparia o check-in do dia (ver HomeScreenNew.kt)
-        if (5..<14).contains(hour) && morningDoneDate != today {
+        // Janelas do check-in em HomeRules (shared), as mesmas do Android.
+        let slot = HomeRules.shared.checkInTypeFor(
+            hour: Int32(hour), morningDone: morningDoneDate == today, eveningDone: eveningDoneDate == today)
+        if slot == .morning {
             // Matinal: humor, energia e sono (oculta se já respondido hoje)
             Button {
                 navigationPath.append(AppRoute.checkIn("MORNING"))
@@ -302,7 +303,7 @@ struct HomeView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             }
             .buttonStyle(PlainButtonStyle())
-        } else if hour >= 18 && eveningDoneDate != today {
+        } else if slot == .evening {
             // Noturno: pergunta sobre crise (oculta se já respondido hoje)
             Button {
                 navigationPath.append(AppRoute.checkIn("EVENING"))
@@ -488,10 +489,9 @@ struct HomeView: View {
     
     // MARK: - ACT Reminder
     private var isActReminderDue: Bool {
-        guard let lastTimestamp = actWrapper.state?.latestResult?.timestamp else { return true }
-        let elapsedMs = Date().timeIntervalSince1970 * 1000 - Double(lastTimestamp)
-        let twentyEightDaysMs: Double = 28 * 24 * 60 * 60 * 1000
-        return elapsedMs >= twentyEightDaysMs
+        HomeRules.shared.isActDue(
+            lastActTimestamp: actWrapper.state?.latestResult.map { KotlinLong(value: $0.timestamp) },
+            nowMs: Int64(Date().timeIntervalSince1970 * 1000))
     }
 
     private var actReminderCard: some View {
@@ -794,13 +794,12 @@ extension HomeView {
     /// de ajuda (perguntar se recomendaria o app logo depois de uma crise é insensível e
     /// distorce a nota). Sem registro da última, vale a primeira — igual ao Android.
     private func checkNps() {
-        guard !npsShown else { return }
-        guard let firstAtStr = UserDefaults.standard.string(forKey: "first_emergency_at"),
-              let firstAt = Double(firstAtStr) else { return }
-        let lastAt = UserDefaults.standard.string(forKey: "last_emergency_at").flatMap(Double.init) ?? firstAt
-        let sevenDaysMs: Double = 7 * 24 * 60 * 60 * 1000
-        let nowMs = Date().timeIntervalSince1970 * 1000
-        showNps = nowMs - firstAt >= sevenDaysMs && nowMs - lastAt >= sevenDaysMs
+        func timestamp(_ key: String) -> KotlinLong? {
+            UserDefaults.standard.string(forKey: key).flatMap { Int64($0) }.map { KotlinLong(value: $0) }
+        }
+        showNps = HomeRules.shared.isNpsEligible(
+            nowMs: Int64(Date().timeIntervalSince1970 * 1000), firstEmergencyAt: timestamp("first_emergency_at"),
+            lastEmergencyAt: timestamp("last_emergency_at"), alreadyShown: npsShown)
     }
 
     private func submitNps(score: Int) {

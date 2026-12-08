@@ -154,39 +154,51 @@ struct ExportDataView: View {
         root["exportadoEm"] = isoString(from: Date())
         root["usuarioId"] = uid
 
-        let userDoc = try? await db.collection("users").document(uid).getDocument()
-        root["perfil"] = sanitizeForJson(userDoc?.data())
+        // Uma leitura que falha interrompe a exportação: antes a seção saía vazia sem aviso e a
+        // pessoa recebia como completo um arquivo incompleto (LGPD, art. 18: acesso e portabilidade).
+        do {
+            let userDoc = try await db.collection("users").document(uid).getDocument()
+            root["perfil"] = sanitizeForJson(userDoc.data())
 
-        let checkIns = try? await db.collection("checkins").document(uid)
-            .collection("responses").getDocuments()
-        root["checkins"] = docsToArray(checkIns?.documents ?? [])
+            let checkIns = try await db.collection("checkins").document(uid)
+                .collection("responses").getDocuments()
+            root["checkins"] = docsToArray(checkIns.documents)
 
-        let riskSnapshots = try? await db.collection("risk_scores").document(uid)
-            .collection("snapshots").getDocuments()
-        root["historicoDeRisco"] = docsToArray(riskSnapshots?.documents ?? [])
+            let riskSnapshots = try await db.collection("risk_scores").document(uid)
+                .collection("snapshots").getDocuments()
+            root["historicoDeRisco"] = docsToArray(riskSnapshots.documents)
 
-        let statsDoc = try? await db.collection("user_stats").document(uid).getDocument()
-        root["estatisticas"] = sanitizeForJson(statsDoc?.data())
+            // Resultados do Teste de Controle da Asma — dado de saúde que faltava na exportação.
+            let actResults = try await db.collection("act").document(uid)
+                .collection("results").getDocuments()
+            root["testesDeControleDaAsma"] = docsToArray(actResults.documents)
 
-        let helperDoc = try? await db.collection("helpers").document(uid).getDocument()
-        root["perfilHelper"] = sanitizeForJson(helperDoc?.data())
+            let statsDoc = try await db.collection("user_stats").document(uid).getDocument()
+            root["estatisticas"] = sanitizeForJson(statsDoc.data())
 
-        let asRequester = try? await db.collection("emergency_requests")
-            .whereField("requesterId", isEqualTo: uid).getDocuments()
-        root["emergenciasComoSolicitante"] = docsToArray(asRequester?.documents ?? [])
+            let helperDoc = try await db.collection("helpers").document(uid).getDocument()
+            root["perfilHelper"] = sanitizeForJson(helperDoc.data())
 
-        let asHelper = try? await db.collection("emergency_requests")
-            .whereField("helperId", isEqualTo: uid).getDocuments()
-        root["emergenciasComoHelper"] = docsToArray(asHelper?.documents ?? [])
+            let asRequester = try await db.collection("emergency_requests")
+                .whereField("requesterId", isEqualTo: uid).getDocuments()
+            root["emergenciasComoSolicitante"] = docsToArray(asRequester.documents)
 
-        let reviewsAsReviewer = (try? await db.collection("reviews")
-            .whereField("reviewerId", isEqualTo: uid).getDocuments())?.documents ?? []
-        let reviewsAsReviewed = (try? await db.collection("reviews")
-            .whereField("reviewedId", isEqualTo: uid).getDocuments())?.documents ?? []
-        var seenReviewIds = Set<String>()
-        let allReviews = (reviewsAsReviewer + reviewsAsReviewed)
-            .filter { seenReviewIds.insert($0.documentID).inserted }
-        root["avaliacoes"] = docsToArray(allReviews)
+            let asHelper = try await db.collection("emergency_requests")
+                .whereField("helperId", isEqualTo: uid).getDocuments()
+            root["emergenciasComoHelper"] = docsToArray(asHelper.documents)
+
+            let reviewsAsReviewer = try await db.collection("reviews")
+                .whereField("reviewerId", isEqualTo: uid).getDocuments().documents
+            let reviewsAsReviewed = try await db.collection("reviews")
+                .whereField("reviewedId", isEqualTo: uid).getDocuments().documents
+            var seenReviewIds = Set<String>()
+            let allReviews = (reviewsAsReviewer + reviewsAsReviewed)
+                .filter { seenReviewIds.insert($0.documentID).inserted }
+            root["avaliacoes"] = docsToArray(allReviews)
+        } catch {
+            step = .failed("Não foi possível carregar todos os seus dados. Verifique a conexão e tente novamente.")
+            return
+        }
 
         guard JSONSerialization.isValidJSONObject(root),
               let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted]),

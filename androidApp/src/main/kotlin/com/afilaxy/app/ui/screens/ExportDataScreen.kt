@@ -69,7 +69,10 @@ fun ExportDataScreen(onNavigateBack: () -> Unit) {
                             step = ExportStep.Generating
                             val ok = generateAndShareExport(context)
                             step = if (ok) ExportStep.Done
-                                   else ExportStep.Failed("Não foi possível gerar o arquivo. Tente novamente.")
+                                   else ExportStep.Failed(
+                                       "Não foi possível carregar todos os seus dados. " +
+                                           "Verifique a conexão e tente novamente."
+                                   )
                         }
                     }
                 )
@@ -180,42 +183,54 @@ private suspend fun generateAndShareExport(context: Context): Boolean {
     root.put("exportadoEm", isoNow())
     root.put("usuarioId", uid)
 
-    val userDoc = try { db.collection("users").document(uid).get().await() } catch (e: Exception) { null }
+    // Uma leitura que falha interrompe a exportação: antes a seção saía vazia sem aviso e a
+    // pessoa recebia como completo um arquivo incompleto (LGPD, art. 18: acesso e portabilidade).
+    var readFailed = false
+
+    val userDoc = try { db.collection("users").document(uid).get().await() } catch (e: Exception) { readFailed = true; null }
     root.put("perfil", userDoc?.data?.toJsonSafe() ?: JSONObject.NULL)
 
     val checkIns = try {
         db.collection("checkins").document(uid).collection("responses").get().await()
-    } catch (e: Exception) { null }
+    } catch (e: Exception) { readFailed = true; null }
     root.put("checkins", checkIns?.documents?.toJsonArray() ?: JSONArray())
 
     val riskSnapshots = try {
         db.collection("risk_scores").document(uid).collection("snapshots").get().await()
-    } catch (e: Exception) { null }
+    } catch (e: Exception) { readFailed = true; null }
     root.put("historicoDeRisco", riskSnapshots?.documents?.toJsonArray() ?: JSONArray())
 
-    val statsDoc = try { db.collection("user_stats").document(uid).get().await() } catch (e: Exception) { null }
+    // Resultados do Teste de Controle da Asma — dado de saúde que faltava na exportação.
+    val actResults = try {
+        db.collection("act").document(uid).collection("results").get().await()
+    } catch (e: Exception) { readFailed = true; null }
+    root.put("testesDeControleDaAsma", actResults?.documents?.toJsonArray() ?: JSONArray())
+
+    val statsDoc = try { db.collection("user_stats").document(uid).get().await() } catch (e: Exception) { readFailed = true; null }
     root.put("estatisticas", statsDoc?.data?.toJsonSafe() ?: JSONObject.NULL)
 
-    val helperDoc = try { db.collection("helpers").document(uid).get().await() } catch (e: Exception) { null }
+    val helperDoc = try { db.collection("helpers").document(uid).get().await() } catch (e: Exception) { readFailed = true; null }
     root.put("perfilHelper", helperDoc?.data?.toJsonSafe() ?: JSONObject.NULL)
 
     val asRequester = try {
         db.collection("emergency_requests").whereEqualTo("requesterId", uid).get().await().documents
-    } catch (e: Exception) { emptyList() }
+    } catch (e: Exception) { readFailed = true; emptyList() }
     root.put("emergenciasComoSolicitante", asRequester.toJsonArray())
 
     val asHelper = try {
         db.collection("emergency_requests").whereEqualTo("helperId", uid).get().await().documents
-    } catch (e: Exception) { emptyList() }
+    } catch (e: Exception) { readFailed = true; emptyList() }
     root.put("emergenciasComoHelper", asHelper.toJsonArray())
 
     val reviewsAsReviewer = try {
         db.collection("reviews").whereEqualTo("reviewerId", uid).get().await().documents
-    } catch (e: Exception) { emptyList() }
+    } catch (e: Exception) { readFailed = true; emptyList() }
     val reviewsAsReviewed = try {
         db.collection("reviews").whereEqualTo("reviewedId", uid).get().await().documents
-    } catch (e: Exception) { emptyList() }
+    } catch (e: Exception) { readFailed = true; emptyList() }
     root.put("avaliacoes", (reviewsAsReviewer + reviewsAsReviewed).distinctBy { it.id }.toJsonArray())
+
+    if (readFailed) return false
 
     val file = writeExportFile(context, root) ?: return false
 

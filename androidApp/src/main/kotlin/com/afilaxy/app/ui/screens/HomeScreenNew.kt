@@ -99,12 +99,12 @@ fun HomeScreenNew(
     // pedido de ajuda (perguntar se recomendaria o app logo depois de uma crise é
     // insensível e distorce a nota). Sem registro da última, vale a primeira.
     LaunchedEffect(Unit) {
-        val firstAt = prefsRepo.getString("first_emergency_at", null)?.toLongOrNull() ?: return@LaunchedEffect
-        val lastAt = prefsRepo.getString("last_emergency_at", null)?.toLongOrNull() ?: firstAt
-        val npsShown = prefsRepo.getBoolean("nps_shown", false)
-        val sevenDaysMs = 7L * 24 * 60 * 60 * 1000
-        val now = System.currentTimeMillis()
-        npsEligible = !npsShown && now - firstAt >= sevenDaysMs && now - lastAt >= sevenDaysMs
+        npsEligible = com.afilaxy.domain.model.HomeRules.isNpsEligible(
+            nowMs = System.currentTimeMillis(),
+            firstEmergencyAt = prefsRepo.getString("first_emergency_at", null)?.toLongOrNull(),
+            lastEmergencyAt = prefsRepo.getString("last_emergency_at", null)?.toLongOrNull(),
+            alreadyShown = prefsRepo.getBoolean("nps_shown", false)
+        )
     }
 
     // Acompanhamento pós-crise: pedidos sem resposta entre 60 min e 48 h, lidos do próprio
@@ -192,13 +192,9 @@ fun HomeScreenNew(
     val checkInHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val checkInMorningDone = prefsRepo.getBoolean("checkin_morning_done_$today", false)
     val checkInEveningDone = prefsRepo.getBoolean("checkin_evening_done_$today", false)
+    // Janelas do check-in em HomeRules (shared), as mesmas do iOS.
     val checkInType: String? = if (onNavigateToCheckIn != null) {
-        // Manhã começa às 5h: antes disso (madrugada) a pessoa ainda não dormiu, e a resposta
-        // ocuparia o check-in do dia, bloqueando o de verdade depois do lembrete das 07:30.
-        // Mesma janela do iOS (HomeView.swift).
-        if (checkInHour in 5 until 14 && !checkInMorningDone) "MORNING"
-        else if (checkInHour >= 18 && !checkInEveningDone) "EVENING"
-        else null
+        com.afilaxy.domain.model.HomeRules.checkInTypeFor(checkInHour, checkInMorningDone, checkInEveningDone)?.name
     } else null
 
     // Nunca durante um pedido ativo: a pergunta é sobre crises que já passaram.
@@ -207,9 +203,7 @@ fun HomeScreenNew(
     var postCrisisFollowUpOpen by rememberSaveable { mutableStateOf(false) }
     val showPostCrisisCard = !emergencyState.hasActiveEmergency &&
         (emergencyState.pendingPostCrisis.isNotEmpty() || postCrisisFollowUpOpen)
-    val lastActTimestamp = actState.latestResult?.timestamp
-    val actDue = lastActTimestamp == null ||
-        (System.currentTimeMillis() - lastActTimestamp) >= com.afilaxy.domain.model.PostCrisisFollowUp.ACT_VALIDITY_MS
+    val actDue = com.afilaxy.domain.model.HomeRules.isActDue(actState.latestResult?.timestamp, System.currentTimeMillis())
 
     var nextItemIndex = 1 // 0 = HomeWelcomeCard
     if (hasRiskWidget) nextItemIndex++
