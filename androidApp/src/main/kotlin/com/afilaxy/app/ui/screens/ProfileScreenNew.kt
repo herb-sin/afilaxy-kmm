@@ -141,8 +141,10 @@ fun ProfileScreenNew(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                                // Azul fixo da marca: o texto do cabeçalho é branco, e o primary do
+                                // tema escuro é azul-claro (branco sobre ele ficaria ilegível).
+                                com.afilaxy.app.ui.theme.PrimaryLight,
+                                com.afilaxy.app.ui.theme.PrimaryLight.copy(alpha = 0.85f)
                             )
                         )
                     )
@@ -166,7 +168,7 @@ fun ProfileScreenNew(
                             Icon(
                                 imageVector = Icons.Default.Person,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = com.afilaxy.app.ui.theme.PrimaryLight,
                                 modifier = Modifier.size(40.dp)
                             )
                         }
@@ -183,7 +185,7 @@ fun ProfileScreenNew(
                             Icon(
                                 imageVector = Icons.Default.CameraAlt,
                                 contentDescription = "Alterar foto do perfil",
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = com.afilaxy.app.ui.theme.PrimaryLight,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -497,7 +499,7 @@ private fun AgendaDeSaudeCard(
 @Composable
 private fun AgendaHistoryItem(event: EmergencyHistory) {
     val statusColor = when (event.status) {
-        "resolved"  -> MaterialTheme.colorScheme.secondary
+        "resolved"  -> com.afilaxy.app.ui.theme.successColor
         "cancelled" -> MaterialTheme.colorScheme.error
         "matched"   -> MaterialTheme.colorScheme.tertiary
         else        -> MaterialTheme.colorScheme.onSurfaceVariant

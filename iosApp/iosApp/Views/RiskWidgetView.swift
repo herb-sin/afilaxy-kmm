@@ -45,8 +45,8 @@ private struct RiskWidgetContent: View {
     private var gradientColors: [Color] {
         switch level {
         case .low:      return [Color(hex: "#1B5E20"), Color(hex: "#2E7D32")]
-        case .moderate: return [Color(hex: "#F57F17"), Color(hex: "#F9A825")]
-        case .high:     return [Color(hex: "#E65100"), Color(hex: "#FF6D00")]
+        case .moderate: return [Color(hex: "#8A5300"), Color(hex: "#A06000")]
+        case .high:     return [Color(hex: "#BF360C"), Color(hex: "#C43E00")]
         case .veryHigh: return [Color(hex: "#B71C1C"), Color(hex: "#D32F2F")]
         default:        return [Color(hex: "#1B5E20"), Color(hex: "#2E7D32")]
         }

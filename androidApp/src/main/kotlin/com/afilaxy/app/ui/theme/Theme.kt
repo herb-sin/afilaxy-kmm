@@ -9,6 +9,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -19,52 +20,69 @@ internal object ThemeState {
 }
 
 private val DarkColorScheme = darkColorScheme(
-    primary = AflixyBlue,
-    onPrimary = TextOnPrimary,
-    primaryContainer = AflixyBlueDark,
-    onPrimaryContainer = TextOnPrimary,
-    
-    secondary = AflixyGreen,
-    onSecondary = TextOnPrimary,
-    secondaryContainer = AflixyGreenDark,
-    onSecondaryContainer = TextOnPrimary,
-    
-    tertiary = AflixyRed,
-    onTertiary = TextOnPrimary,
-    
+    primary = PrimaryDark,
+    onPrimary = OnPrimaryDark,
+    primaryContainer = PrimaryContainerDark,
+    onPrimaryContainer = OnPrimaryContainerDark,
+    inversePrimary = InversePrimaryDark,
+    secondary = SecondaryDark,
+    onSecondary = OnSecondaryDark,
+    secondaryContainer = SecondaryContainerDark,
+    onSecondaryContainer = OnSecondaryContainerDark,
+    tertiary = TertiaryDark,
+    onTertiary = OnTertiaryDark,
+    tertiaryContainer = TertiaryContainerDark,
+    onTertiaryContainer = OnTertiaryContainerDark,
+    error = ErrorDark,
+    onError = OnErrorDark,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark,
     background = BackgroundDark,
-    onBackground = TextOnPrimary,
-    
+    onBackground = OnSurfaceDark,
     surface = SurfaceDark,
-    onSurface = TextOnPrimary,
-    
-    error = AflixyRedLight,
-    onError = TextOnPrimary
+    onSurface = OnSurfaceDark,
+    surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = OnSurfaceVariantDark,
+    surfaceTint = PrimaryDark,
+    outline = OutlineDark,
+    outlineVariant = OutlineVariantDark
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = AflixyBlue,
-    onPrimary = TextOnPrimary,
-    primaryContainer = AflixyBlueLight,
-    onPrimaryContainer = TextPrimary,
-    
-    secondary = AflixyGreen,
-    onSecondary = TextOnPrimary,
-    secondaryContainer = AflixyGreenLight,
-    onSecondaryContainer = TextPrimary,
-    
-    tertiary = AflixyRed,
-    onTertiary = TextOnPrimary,
-    
+    primary = PrimaryLight,
+    onPrimary = OnPrimaryLight,
+    primaryContainer = PrimaryContainerLight,
+    onPrimaryContainer = OnPrimaryContainerLight,
+    inversePrimary = InversePrimaryLight,
+    secondary = SecondaryLight,
+    onSecondary = OnSecondaryLight,
+    secondaryContainer = SecondaryContainerLight,
+    onSecondaryContainer = OnSecondaryContainerLight,
+    tertiary = TertiaryLight,
+    onTertiary = OnTertiaryLight,
+    tertiaryContainer = TertiaryContainerLight,
+    onTertiaryContainer = OnTertiaryContainerLight,
+    error = ErrorLight,
+    onError = OnErrorLight,
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = OnErrorContainerLight,
     background = BackgroundLight,
-    onBackground = TextPrimary,
-    
+    onBackground = OnSurfaceLight,
     surface = SurfaceLight,
-    onSurface = TextPrimary,
-    
-    error = AflixyRed,
-    onError = TextOnPrimary
+    onSurface = OnSurfaceLight,
+    surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = OnSurfaceVariantLight,
+    surfaceTint = PrimaryLight,
+    outline = OutlineLight,
+    outlineVariant = OutlineVariantLight
 )
+
+/** Verde de "sucesso" no tema atual (o Material 3 não tem essa função). */
+val successColor: androidx.compose.ui.graphics.Color
+    @Composable get() = if (MaterialTheme.colorScheme.isLight()) SuccessLight else SuccessDark
+
+private fun androidx.compose.material3.ColorScheme.isLight(): Boolean =
+    background.luminance() > 0.5f
 
 @Composable
 fun AflixyTheme(

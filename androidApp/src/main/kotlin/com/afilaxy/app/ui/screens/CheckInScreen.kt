@@ -127,7 +127,7 @@ private fun MorningCheckInContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFFE65100), Color(0xFFFF8F00))))
+            .background(Brush.verticalGradient(listOf(Color(0xFFBF360C), Color(0xFFA06000))))
     ) {
         Column(
             modifier = Modifier
@@ -599,7 +599,7 @@ private fun HealthConnectPermissionButton(onGranted: () -> Unit) {
 
 // ── Pergunta Sim/Não sem resposta pré-marcada ────────────────────────────────
 
-private val MORNING_ACCENT = Color(0xFFE65100)
+private val MORNING_ACCENT = Color(0xFFBF360C) // 5,6:1 sobre branco (texto do botão)
 private val EVENING_ACCENT = Color(0xFF1A237E)
 
 @Composable
@@ -686,7 +686,7 @@ private fun CriticalWellbeingCard(onDismiss: () -> Unit, onOpenGuide: () -> Unit
                         onOpenGuide()
                     },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
+                    colors = ButtonDefaults.buttonColors(containerColor = com.afilaxy.app.ui.theme.SuccessLight),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("Ver Guia de Suporte", fontWeight = FontWeight.Bold, fontSize = 15.sp)

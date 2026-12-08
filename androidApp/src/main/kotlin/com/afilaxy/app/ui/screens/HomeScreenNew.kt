@@ -603,7 +603,7 @@ private fun HomeWelcomeCard(
             "Continue assim — cuidar-se no dia a dia faz a diferença."
         )
         1 -> Triple(
-            listOf(Color(0xFFF4A825), Color(0xFFE65100)),
+            listOf(Color(0xFFA06000), Color(0xFFBF360C)),
             "Você fez 1 pedido de ajuda esta semana.",
             "Alguém parou o que estava fazendo para te ajudar, de graça. " +
                 "Que isso te inspire a cuidar de você e da sua comunidade."
@@ -794,8 +794,9 @@ private fun HomeEmergencyButton(
         colors = ButtonDefaults.buttonColors(
             // Vermelho quando sem emergência ativa (chama atenção para solicitar ajuda)
             // Azul primary quando emergência ativa (indica estado, não urgência para clicar)
-            containerColor = if (isActive) MaterialTheme.colorScheme.primary
-                             else MaterialTheme.colorScheme.error
+            // Cores fixas: o texto é branco, e no tema escuro primary/error são tons claros.
+            containerColor = if (isActive) com.afilaxy.app.ui.theme.PrimaryLight
+                             else com.afilaxy.app.ui.theme.ErrorLight
         ),
         shape = RoundedCornerShape(16.dp),
         // Sem elevação: a sombra padrão do Material (mais forte embaixo/à direita) fazia o

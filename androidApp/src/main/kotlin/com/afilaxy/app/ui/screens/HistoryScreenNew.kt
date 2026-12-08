@@ -181,7 +181,7 @@ private fun StatsCard(emergencies: List<EmergencyHistory>) {
                 StatItem(
                     value = resolved.toString(),
                     label = "Resolvidas",
-                    color = Color(0xFF4CAF50)
+                    color = com.afilaxy.app.ui.theme.successColor
                 )
                 StatItem(
                     value = cancelled.toString(),
@@ -300,9 +300,9 @@ private fun EmergencyCard(
 @Composable
 private fun StatusBadge(status: String) {
     val (text, color, icon) = when (status) {
-        "resolved" -> Triple("Resolvida", Color(0xFF4CAF50), Icons.Default.CheckCircle)
+        "resolved" -> Triple("Resolvida", com.afilaxy.app.ui.theme.successColor, Icons.Default.CheckCircle)
         "cancelled" -> Triple("Cancelada", MaterialTheme.colorScheme.error, Icons.Default.Cancel)
-        "matched" -> Triple("Em Atendimento", Color(0xFFFF9800), Icons.Default.Handshake)
+        "matched" -> Triple("Em Atendimento", MaterialTheme.colorScheme.tertiary, Icons.Default.Handshake)
         else -> Triple(status, MaterialTheme.colorScheme.onSurfaceVariant, Icons.Default.Info)
     }
     
@@ -334,7 +334,7 @@ private fun StatusBadge(status: String) {
 @Composable
 private fun RoleBadge(isRequester: Boolean) {
     val text = if (isRequester) "Você solicitou" else "Você ajudou"
-    val color = if (isRequester) MaterialTheme.colorScheme.primary else Color(0xFF4CAF50)
+    val color = if (isRequester) MaterialTheme.colorScheme.primary else com.afilaxy.app.ui.theme.successColor
     
     Box(
         modifier = Modifier

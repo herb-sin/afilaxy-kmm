@@ -112,13 +112,12 @@ private struct MorningCheckInContent: View {
     private var canSubmit: Bool {
         morningMoodGood != nil && morningEnergyGood != nil && nighttimeAwakening != nil
     }
-    private static let accent = Color(red: 0.9, green: 0.32, blue: 0)
+    private static let accent = Color(hex: "#BF360C")  // 5,6:1 sobre branco (texto do botão)
 
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(red: 0.9, green: 0.32, blue: 0),
-                         Color(red: 1, green: 0.56, blue: 0)],
+                colors: [Color(hex: "#BF360C"), Color(hex: "#A06000")],
                 startPoint: .top, endPoint: .bottom
             )
             .ignoresSafeArea()

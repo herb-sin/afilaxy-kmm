@@ -76,10 +76,11 @@ private fun RiskWidgetContent(
     modifier: Modifier = Modifier,
 ) {
     val level = score.riskLevel
+    // Tons escuros o bastante para o texto branco (≥ 4,5:1). Antes, Moderado tinha 1,9:1 e Alto 2,8:1.
     val (gradientStart, gradientEnd) = when (level) {
         AsthmaRiskLevel.LOW       -> Color(0xFF1B5E20) to Color(0xFF2E7D32)
-        AsthmaRiskLevel.MODERATE  -> Color(0xFFF57F17) to Color(0xFFF9A825)
-        AsthmaRiskLevel.HIGH      -> Color(0xFFE65100) to Color(0xFFFF6D00)
+        AsthmaRiskLevel.MODERATE  -> Color(0xFF8A5300) to Color(0xFFA06000)
+        AsthmaRiskLevel.HIGH      -> Color(0xFFBF360C) to Color(0xFFC43E00)
         AsthmaRiskLevel.VERY_HIGH -> Color(0xFFB71C1C) to Color(0xFFD32F2F)
     }
 

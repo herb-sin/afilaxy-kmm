@@ -214,11 +214,11 @@ private struct StatusConfig {
         case 1:
             return StatusConfig(
                 icon: "exclamationmark.triangle.fill",
-                gradientColors: [Color(hex: "#F4A825"), Color(hex: "#E65100")],
+                gradientColors: [Color(hex: "#A06000"), Color(hex: "#BF360C")],
                 headline: "Você fez 1 pedido de ajuda esta semana.",
                 body: "Alguém parou o que estava fazendo para te ajudar, de graça. Que isso te inspire a cuidar de você e da sua comunidade.",
                 pillText: "1 pedido esta semana",
-                shadowColor: Color(hex: "#F4A825").opacity(0.35)
+                shadowColor: Color(hex: "#A06000").opacity(0.35)
             )
         // A escala só escurece com a contagem (azul → âmbar → laranja → vermelho →
         // vermelho-escuro): mais pedidos nunca podem parecer mais "leves".
