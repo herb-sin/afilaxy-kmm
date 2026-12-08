@@ -33,6 +33,17 @@ detekt {
     ignoreFailures = true
 }
 
+// O detekt 1.23 roda com o compilador Kotlin 2.0.x embutido. Sem isto, o Kotlin do projeto
+// (2.4) é imposto ao classpath do detekt e ele falha com "compiled with Kotlin 2.0.21".
+// Receita da documentação do detekt.
+configurations.matching { it.name == "detekt" }.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin") {
+            useVersion(io.gitlab.arturbosch.detekt.getSupportedKotlinVersion())
+        }
+    }
+}
+
 tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
     reports {
         html.required.set(true)   // relatório visual

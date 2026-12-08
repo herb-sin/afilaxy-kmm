@@ -15,7 +15,7 @@ android {
         targetSdk = 36
 
         // Leitura única do local.properties para todo o defaultConfig
-        val properties = org.jetbrains.kotlin.konan.properties.Properties()
+        val properties = java.util.Properties()
         val localPropertiesFile = rootProject.file("local.properties")
         if (localPropertiesFile.exists()) {
             localPropertiesFile.inputStream().use { properties.load(it) }
@@ -65,7 +65,7 @@ android {
             }
             
             // Signing config from local.properties
-            val properties = org.jetbrains.kotlin.konan.properties.Properties()
+            val properties = java.util.Properties()
             val localPropertiesFile = rootProject.file("local.properties")
             if (localPropertiesFile.exists()) {
                 localPropertiesFile.inputStream().use { properties.load(it) }
@@ -174,7 +174,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-maps:18.2.0")
     implementation("com.google.maps.android:maps-compose:4.4.2")
     implementation("com.google.android.gms:play-services-location:21.4.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     
     // Biometric
     implementation("androidx.biometric:biometric:1.1.0")
