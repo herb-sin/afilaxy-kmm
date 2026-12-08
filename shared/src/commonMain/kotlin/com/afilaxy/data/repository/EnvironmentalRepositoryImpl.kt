@@ -137,18 +137,23 @@ class EnvironmentalRepositoryImpl(
                 }.body<WaqiResponse>()
             } catch (e: Exception) { null }
 
-            val current = meteo?.current
             val waqiData = if (waqi?.status == "ok") waqi.data else null
+            // Sem clima (sem rede ou OpenMeteo fora do ar) o resultado é falha, e não 0 °C e
+            // 0% de umidade: esses zeros entravam no motor de risco como medição real (frio e
+            // ar seco somam pontos), escondiam o aviso de "cálculo parcial" e eram gravados no
+            // snapshot e no contexto ambiental do pedido de ajuda.
+            val current = meteo?.current
+                ?: return Result.failure(IllegalStateException("Clima indisponível"))
 
             Result.success(
                 EnvironmentalData(
                     latitude = roundedLat,
                     longitude = roundedLon,
-                    temperatureCelsius = current?.temperature ?: 0f,
-                    humidity = current?.humidity ?: 0f,
-                    windSpeedKmh = current?.windSpeed ?: 0f,
-                    uvIndex = current?.uvIndex ?: 0f,
-                    precipitationMm = current?.precipitation ?: 0f,
+                    temperatureCelsius = current.temperature,
+                    humidity = current.humidity,
+                    windSpeedKmh = current.windSpeed,
+                    uvIndex = current.uvIndex,
+                    precipitationMm = current.precipitation,
                     aqi = waqiData?.aqi,
                     pm25 = waqiData?.iaqi?.pm25?.v,
                     dominantPollutant = waqiData?.dominantpol,
