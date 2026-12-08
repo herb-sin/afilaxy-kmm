@@ -13,6 +13,9 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { getStorage } from 'firebase-admin/storage';
 import { getAuth } from 'firebase-admin/auth';
 import * as geofireCommon from 'geofire-common';
+import {
+    firstName, HELPER_RADIUS_KM, HelperCandidate, notificationBlockReason, selectNearbyHelpers,
+} from './emergencyRules';
 
 // Inicializar Firebase Admin
 admin.initializeApp();
@@ -289,18 +292,8 @@ export const checkExpiredSubscriptions = onSchedule(
 // Limite de criação de emergências por usuário (ver onEmergencyCreated).
 const EMERGENCY_MAX_PER_DAY = 10;
 const EMERGENCY_MIN_INTERVAL_MS = 30_000;
-// Pedido que chega ao servidor mais de 10 min depois de vencer (expiresAt, relógio do
-// aparelho) veio da fila offline do Firestore: a crise já passou. A folga cobre relógio
-// atrasado — e o pedido continua sendo gravado, só não dispara notificações.
-const STALE_EMERGENCY_MARGIN_MS = 10 * 60_000;
 // Teto da expiração automática (o app usa 3 min — EMERGENCY_TIMEOUT_MS).
 const EMERGENCY_MAX_EXPIRY_SEC = 15 * 60;
-
-// Primeiro nome, sem espaços extras e com tamanho limitado (o nome vem do cliente).
-function firstName(name: unknown, fallback: string): string {
-    const first = typeof name === 'string' ? name.trim().split(/\s+/)[0] : '';
-    return first ? first.slice(0, 30) : fallback;
-}
 
 /**
  * Trigger quando uma emergência é criada
@@ -327,13 +320,13 @@ export const onEmergencyCreated = onDocumentCreated(
             // que chega logo depois da criação quando a rede volta. Relê o documento para não
             // avisar ajudantes de um pedido que o próprio app já cancelou.
             const current = (await snap.ref.get()).data();
-            if (!current || current.active !== true) {
+            const block = notificationBlockReason(current, emergency.expiresAt, Date.now());
+            if (block === 'inactive') {
                 console.warn(`Emergência ${emergencyId} já inativa ao chegar — sem notificação`);
                 return;
             }
             // App fechado antes de cancelar: o pedido chega da fila sem o cancelamento.
-            if (typeof emergency.expiresAt === 'number' &&
-                Date.now() > emergency.expiresAt + STALE_EMERGENCY_MARGIN_MS) {
+            if (block === 'stale') {
                 console.warn(`Emergência ${emergencyId} chegou vencida (fila offline) — sem notificação`);
                 await snap.ref.update({ notificationSuppressed: true }).catch(() => {});
                 return;
@@ -362,7 +355,7 @@ export const onEmergencyCreated = onDocumentCreated(
             }
 
             const center: [number, number] = [emergency.latitude, emergency.longitude];
-            const radiusInKm = 0.25; // 250m — helper a pé chega em ~3 minutos
+            const radiusInKm = HELPER_RADIUS_KM;
             const radiusInM = radiusInKm * 1000;
 
             // Sem coordenadas nos logs: são de quem está em crise (LGPD).
@@ -383,34 +376,12 @@ export const onEmergencyCreated = onDocumentCreated(
 
             const boundSnapshots = await Promise.all(boundPromises);
 
-            // Coletar helpers únicos e filtrar por distância exata (geohash bounds são aproximados)
-            const seenIds = new Set<string>();
-            const nearbyHelpers: any[] = [];
-
+            // Helpers únicos, no raio exato (geohash bounds são aproximados), sem o requester
+            const candidates: HelperCandidate[] = [];
             for (const snapshot of boundSnapshots) {
-                for (const doc of snapshot.docs) {
-                    if (seenIds.has(doc.id)) continue;
-                    seenIds.add(doc.id);
-
-                    const helper = doc.data();
-
-                    if (helper.latitude == null || helper.longitude == null) continue;
-
-                    const helperLocation: [number, number] = [helper.latitude, helper.longitude];
-                    const distanceInKm = geofireCommon.distanceBetween(helperLocation, center);
-
-                    // Exclui o próprio requester — um dispositivo nunca deve receber
-                    // sua própria emergência, mesmo que estivesse registrado como helper.
-                    if (doc.id === emergency.requesterId) {
-                        console.log(`Ignorando requester ${doc.id} da lista de helpers`);
-                        continue;
-                    }
-
-                    if (distanceInKm <= radiusInKm) {
-                        nearbyHelpers.push({ ...helper, id: doc.id, distance: distanceInKm });
-                    }
-                }
+                for (const doc of snapshot.docs) candidates.push({ id: doc.id, data: doc.data() });
             }
+            const nearbyHelpers = selectNearbyHelpers(candidates, center, emergency.requesterId);
 
             if (nearbyHelpers.length === 0) {
                 console.log('Nenhum helper próximo encontrado');

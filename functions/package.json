@@ -3,6 +3,7 @@
   "description": "Cloud Functions for Afilaxy",
   "scripts": {
     "build": "tsc",
+    "test": "tsc -p tsconfig.test.json && node --test \"lib-test/test/**/*.test.js\"",
     "serve": "npm run build && firebase emulators:start --only functions",
     "shell": "npm run build && firebase functions:shell",
     "start": "npm run shell",

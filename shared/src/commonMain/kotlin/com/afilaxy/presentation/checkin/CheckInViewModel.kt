@@ -5,11 +5,14 @@ import com.afilaxy.domain.model.CheckInType
 import com.afilaxy.domain.model.HealthSnapshot
 import com.afilaxy.domain.repository.AuthRepository
 import com.afilaxy.domain.repository.CheckInRepository
+import com.afilaxy.domain.repository.EnvironmentalRepository
 import com.afilaxy.domain.repository.HealthRepository
+import com.afilaxy.domain.repository.LocationRepository
 import com.afilaxy.domain.model.getCurrentTimeMillis
 import com.afilaxy.util.Logger
 import com.rickclephas.kmm.viewmodel.KMMViewModel
 import com.rickclephas.kmm.viewmodel.coroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,11 +49,17 @@ data class CheckInState(
 class CheckInViewModel(
     private val checkInRepository: CheckInRepository,
     private val authRepository: AuthRepository,
-    private val healthRepository: HealthRepository
+    private val healthRepository: HealthRepository,
+    // Opcionais para os testes antigos; o Koin injeta os dois.
+    private val environmentalRepository: EnvironmentalRepository? = null,
+    private val locationRepository: LocationRepository? = null
 ) : KMMViewModel() {
 
     private val _state = MutableStateFlow(CheckInState())
     val state: StateFlow<CheckInState> = _state.asStateFlow()
+
+    // Busca do risco e do clima quando a tela não os recebeu prontos (ver loadContextIfMissing).
+    private var contextJob: Job? = null
 
     fun initialize(
         type: CheckInType,
@@ -75,6 +84,7 @@ class CheckInViewModel(
                 _state.update { it.copy(isLoading = false, alreadyDoneToday = true) }
                 return@launch
             }
+            if (riskScore == null) loadContextIfMissing(userId)
 
             val healthAvailable = healthRepository.isAvailable()
             val hasPerms = if (healthAvailable) {
@@ -91,6 +101,33 @@ class CheckInViewModel(
                     healthAvailable = healthAvailable,
                     healthPermissionsGranted = hasPerms,
                     healthSnapshot = snapshot
+                )
+            }
+        }
+    }
+
+    // O check-in grava o risco, o AQI e o clima do momento, que são contexto para a análise
+    // dos dados. Eles vinham só da tela anterior: no Android a rota do check-in criava um
+    // RiskViewModel novo, que nunca calculava nada, e todo check-in saía com os quatro campos
+    // nulos (no iOS, quando a Home ainda não tinha carregado o risco). Agora, se não vieram
+    // prontos, o próprio check-in calcula. Sem localização ou sem rede, seguem nulos, como antes.
+    private fun loadContextIfMissing(userId: String) {
+        val envRepo = environmentalRepository ?: return
+        val locRepo = locationRepository ?: return
+        if (!locRepo.hasLocationPermission()) return
+        contextJob = viewModelScope.coroutineScope.launch {
+            val score = withTimeoutOrNull(CONTEXT_TIMEOUT_MS) {
+                val location = locRepo.getCurrentLocation() ?: return@withTimeoutOrNull null
+                envRepo.calculateRiskScore(userId, location.latitude, location.longitude).getOrNull()
+            }
+            if (score == null) {
+                Logger.w(TAG, "Check-in sem risco e clima: localização ou cálculo indisponível")
+                return@launch
+            }
+            _state.update {
+                it.copy(
+                    riskScore = score.score, aqi = score.aqi,
+                    temperature = score.temperature, humidity = score.humidity
                 )
             }
         }
@@ -202,6 +239,9 @@ class CheckInViewModel(
 
         viewModelScope.coroutineScope.launch {
             _state.update { it.copy(isSubmitting = true, error = null) }
+            // Se o risco e o clima ainda estão sendo buscados, espera um pouco por eles. Não
+            // passa disso: o contexto é complemento e não pode atrasar o registro.
+            contextJob?.let { job -> withTimeoutOrNull(CONTEXT_WAIT_ON_SUBMIT_MS) { job.join() } }
             val save = async { checkInRepository.saveCheckIn(build(userId, now)) }
             // O prazo só para de esperar: não cancela a gravação, que segue em `save`.
             val result = withTimeoutOrNull(OFFLINE_GRACE_MS) { save.await() }
@@ -232,6 +272,8 @@ class CheckInViewModel(
     private companion object {
         const val TAG = "CheckInViewModel"
         const val OFFLINE_GRACE_MS = 5_000L
+        const val CONTEXT_TIMEOUT_MS = 15_000L
+        const val CONTEXT_WAIT_ON_SUBMIT_MS = 3_000L
         const val SESSION_ERROR = "Sua sessão não foi encontrada. Saia da conta e entre de novo para registrar o check-in."
         const val SAVE_ERROR = "Não foi possível salvar o check-in. Tente de novo."
     }

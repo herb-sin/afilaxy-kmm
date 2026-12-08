@@ -418,15 +418,11 @@ fun NavGraph(
                 "false" -> false
                 else -> null
             }
-            val riskViewModel: com.afilaxy.presentation.risk.RiskViewModel = org.koin.androidx.compose.koinViewModel()
-            val riskState by riskViewModel.state.collectAsStateWithLifecycle()
+            // Risco e clima não vêm daqui: um RiskViewModel criado nesta rota nascia vazio e
+            // todo check-in saía sem eles. O CheckInViewModel busca os dois quando faltam.
             CheckInScreen(
                 type = checkInType,
                 quickAnswer = quickAnswer,
-                riskScore = riskState.riskScore?.score,
-                aqi = riskState.riskScore?.aqi,
-                temperature = riskState.riskScore?.temperature,
-                humidity = riskState.riskScore?.humidity,
                 onDone = {
                     val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
                     val prefKey = if (checkInType == CheckInType.MORNING) "checkin_morning_done_$today" else "checkin_evening_done_$today"

@@ -2,7 +2,10 @@ package com.afilaxy.presentation.checkin
 
 import com.afilaxy.data.fake.FakeAuthRepository
 import com.afilaxy.data.fake.FakeCheckInRepository
+import com.afilaxy.data.fake.FakeEnvironmentalRepository
 import com.afilaxy.data.fake.FakeHealthRepository
+import com.afilaxy.data.fake.FakeLocationRepository
+import com.afilaxy.domain.model.CheckInType
 import com.afilaxy.domain.model.DailyMedication
 import com.afilaxy.domain.model.User
 import kotlinx.coroutines.Dispatchers
@@ -33,10 +36,16 @@ class CheckInViewModelTest {
         checkInRepository = FakeCheckInRepository()
     }
 
-    private fun viewModel(loggedIn: Boolean = true) = CheckInViewModel(
+    private fun viewModel(
+        loggedIn: Boolean = true,
+        environment: FakeEnvironmentalRepository? = null,
+        location: FakeLocationRepository? = null
+    ) = CheckInViewModel(
         checkInRepository,
         FakeAuthRepository(currentUser = if (loggedIn) user else null),
-        FakeHealthRepository()
+        FakeHealthRepository(),
+        environment,
+        location
     )
 
     private fun CheckInViewModel.submitEvening() = submitEveningCheckIn(
@@ -110,5 +119,49 @@ class CheckInViewModelTest {
         vm.clearError()
 
         assertNull(vm.state.value.error)
+    }
+
+    @Test
+    fun missingRiskAndWeatherAreFetchedAndSaved() = runTest(testDispatcher) {
+        val environment = FakeEnvironmentalRepository()
+        val vm = viewModel(environment = environment, location = FakeLocationRepository())
+        vm.initialize(CheckInType.EVENING)
+        advanceUntilIdle()
+        vm.submitEvening()
+        advanceUntilIdle()
+
+        val saved = checkInRepository.getRecentCheckIns("u1", 7).getOrThrow().single()
+        assertEquals(1, environment.riskCalls)
+        assertEquals(42, saved.riskScore)
+        assertEquals(55, saved.aqi)
+        assertEquals(29.5f, saved.temperature)
+        assertEquals(70f, saved.humidity)
+    }
+
+    @Test
+    fun riskFromPreviousScreenIsNotRecalculated() = runTest(testDispatcher) {
+        val environment = FakeEnvironmentalRepository()
+        val vm = viewModel(environment = environment, location = FakeLocationRepository())
+        vm.initialize(CheckInType.EVENING, riskScore = 10, aqi = 20, temperature = 25f, humidity = 60f)
+        advanceUntilIdle()
+        vm.submitEvening()
+        advanceUntilIdle()
+
+        assertEquals(0, environment.riskCalls)
+        assertEquals(10, checkInRepository.getRecentCheckIns("u1", 7).getOrThrow().single().riskScore)
+    }
+
+    @Test
+    fun withoutLocationCheckInIsSavedWithoutContext() = runTest(testDispatcher) {
+        val environment = FakeEnvironmentalRepository()
+        val vm = viewModel(environment = environment, location = FakeLocationRepository(hasPermission = false))
+        vm.initialize(CheckInType.EVENING)
+        advanceUntilIdle()
+        vm.submitEvening()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.isSubmitted)
+        assertEquals(0, environment.riskCalls)
+        assertNull(checkInRepository.getRecentCheckIns("u1", 7).getOrThrow().single().riskScore)
     }
 }

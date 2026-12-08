@@ -68,7 +68,7 @@ fun sharedModule(): Module = module {
     // New ViewModels for expanded features
     factory { HomeViewModel(get(), get()) }
     factory { RiskViewModel(get(), get()) }
-    factory { CheckInViewModel(get(), get(), get<HealthRepository>()) }
+    factory { CheckInViewModel(get(), get(), get<HealthRepository>(), get<EnvironmentalRepository>(), get<LocationRepository>()) }
     factory { ActViewModel(get(), get()) }
     factory { UBSMapViewModel(get(), get()) }
 }
