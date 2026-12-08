@@ -1,8 +1,8 @@
 package com.afilaxy.presentation.login
 
 import com.afilaxy.domain.repository.AuthRepository
-import com.rickclephas.kmm.viewmodel.KMMViewModel
-import com.rickclephas.kmm.viewmodel.coroutineScope
+import com.rickclephas.kmp.observableviewmodel.ViewModel
+import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
  */
 class LoginViewModel(
     private val authRepository: AuthRepository
-) : KMMViewModel() {
+) : ViewModel() {
 
     private companion object {
         const val ERROR_MESSAGE_MAX_LENGTH = 200

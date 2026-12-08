@@ -4,8 +4,8 @@ import com.afilaxy.domain.model.AsthmaControlTestResult
 import com.afilaxy.domain.model.getCurrentTimeMillis
 import com.afilaxy.domain.repository.ActRepository
 import com.afilaxy.domain.repository.AuthRepository
-import com.rickclephas.kmm.viewmodel.KMMViewModel
-import com.rickclephas.kmm.viewmodel.coroutineScope
+import com.rickclephas.kmp.observableviewmodel.ViewModel
+import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +28,7 @@ data class ActState(
 class ActViewModel(
     private val actRepository: ActRepository,
     private val authRepository: AuthRepository
-) : KMMViewModel() {
+) : ViewModel() {
 
     private val _state = MutableStateFlow(ActState())
     val state: StateFlow<ActState> = _state.asStateFlow()

@@ -46,6 +46,8 @@ kotlin {
     // Formato atual do Kotlin 2.x (compilations.all { compileTaskProvider … } está obsoleto)
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
+        // Exigido pelo kmp-observableviewmodel (ViewModels do shared) no lado iOS
+        optIn.add("kotlinx.cinterop.ExperimentalForeignApi")
     }
     androidTarget {
         compilerOptions {
@@ -93,8 +95,8 @@ kotlin {
                 // Koin DI
                 implementation("io.insert-koin:koin-core:3.5.6")
 
-                // KMM-ViewModel
-                implementation("com.rickclephas.kmm:kmm-viewmodel-core:1.0.0-ALPHA-21")
+                // ViewModels compartilhados (KMP-ObservableViewModel, antigo KMM-ViewModel)
+                implementation("com.rickclephas.kmp:kmp-observableviewmodel-core:1.1.0")
 
                 // Ktor HTTP client (OpenMeteo + WAQI)
                 implementation("io.ktor:ktor-client-core:2.3.13")

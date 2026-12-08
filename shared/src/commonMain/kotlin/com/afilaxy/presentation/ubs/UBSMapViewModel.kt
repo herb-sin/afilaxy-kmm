@@ -4,8 +4,8 @@ import com.afilaxy.domain.model.Location
 import com.afilaxy.domain.model.UBS
 import com.afilaxy.domain.repository.LocationRepository
 import com.afilaxy.domain.repository.UBSRepository
-import com.rickclephas.kmm.viewmodel.KMMViewModel
-import com.rickclephas.kmm.viewmodel.coroutineScope
+import com.rickclephas.kmp.observableviewmodel.ViewModel
+import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 class UBSMapViewModel(
     private val ubsRepository: UBSRepository,
     private val locationRepository: LocationRepository
-) : KMMViewModel() {
+) : ViewModel() {
     
     private val _state = MutableStateFlow(UBSMapState())
     val state: StateFlow<UBSMapState> = _state.asStateFlow()

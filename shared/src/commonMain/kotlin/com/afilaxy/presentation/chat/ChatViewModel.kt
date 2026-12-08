@@ -6,8 +6,8 @@ import com.afilaxy.domain.repository.AuthRepository
 import com.afilaxy.domain.repository.ChatRepository
 import com.afilaxy.domain.repository.EmergencyRepository
 import com.afilaxy.domain.repository.ReviewRepository
-import com.rickclephas.kmm.viewmodel.KMMViewModel
-import com.rickclephas.kmm.viewmodel.coroutineScope
+import com.rickclephas.kmp.observableviewmodel.ViewModel
+import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +26,7 @@ class ChatViewModel(
     private val authRepository: AuthRepository,
     private val emergencyRepository: EmergencyRepository,
     private val reviewRepository: ReviewRepository
-) : KMMViewModel() {
+) : ViewModel() {
 
     private val _state = MutableStateFlow(ChatState(
         emergencyId = emergencyId,

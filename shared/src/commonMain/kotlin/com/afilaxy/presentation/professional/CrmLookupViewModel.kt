@@ -1,6 +1,6 @@
 package com.afilaxy.presentation.professional
 
-import com.rickclephas.kmm.viewmodel.KMMViewModel
+import com.rickclephas.kmp.observableviewmodel.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +21,7 @@ sealed class CrmLookupState {
     data class Error(val message: String) : CrmLookupState()
 }
 
-class CrmLookupViewModel : KMMViewModel() {
+class CrmLookupViewModel : ViewModel() {
     private val _state = MutableStateFlow<CrmLookupState>(CrmLookupState.Idle)
     val state: StateFlow<CrmLookupState> = _state.asStateFlow()
 
