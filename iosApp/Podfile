@@ -6,21 +6,22 @@ target 'iosApp' do
   # Shared KMM Framework
   pod 'shared', :path => '../shared'
 
-  # Firebase Auth e Messaging (sem dependências C++ pesadas)
-  pod 'Firebase/Auth',      '~> 11.0'
-  pod 'Firebase/Messaging', '~> 11.0'
-  pod 'Firebase/AppCheck',  '~> 11.0'
-  pod 'Firebase/Functions', '~> 11.0'
+  # Firebase 12.19 — o mesmo da gitlive 2.8 no shared (firebase-ios-sdk 12.19.3).
+  # Fica em ~> 12.19.0 para casar com o Firestore pré-compilado abaixo (tag 12.19.3).
+  pod 'Firebase/Auth',      '~> 12.19.0'
+  pod 'Firebase/Messaging', '~> 12.19.0'
+  pod 'Firebase/AppCheck',  '~> 12.19.0'
+  pod 'Firebase/Functions', '~> 12.19.0'
   # Analytics — necessário para cumprir a cláusula 2.3 do contrato de parceria
   # institucional (relatório mensal de acessos/navegação na área 'Apoio').
-  pod 'Firebase/Analytics', '~> 11.0'
+  pod 'Firebase/Analytics', '~> 12.19.0'
 
   # Google Sign-In
   pod 'GoogleSignIn', '~> 7.0'
 
   # FirebaseFirestore pré-compilado — evita compilar gRPC/BoringSSL/abseil do zero no CI
   # Mantido pela comunidade: https://github.com/invertase/firestore-ios-sdk-frameworks
-  pod 'FirebaseFirestore', :git => 'https://github.com/invertase/firestore-ios-sdk-frameworks.git', :tag => '11.10.0'
+  pod 'FirebaseFirestore', :git => 'https://github.com/invertase/firestore-ios-sdk-frameworks.git', :tag => '12.19.3'
 
   # Google Maps SDK for iOS
   pod 'GoogleMaps', '~> 8.4'

@@ -121,14 +121,20 @@ jobs:
       # Instala os pods do iOS (depende do .xcodeproj já existir)
       # --no-repo-update: usa specs cacheadas — sem chamadas ao CDN GitHub → sem 429
       # Fallback --repo-update: só executa se um spec não for encontrado no cache.
+      # Versão nova (ex.: Firebase 12.19 com o cache de specs antigo) gera "could not find
+      # compatible versions", não "Unable to find" — também cai no repo-update. Qualquer outro
+      # erro falha o passo (antes, o "| grep" escondia o código de saída do pod install).
       - name: Install CocoaPods
         run: |
+          set -o pipefail
           cd iosApp
-          if pod install --no-repo-update 2>&1 | tee /tmp/pod_install.log | grep -qE "(Unable to find|not found in any of)" ; then
-            echo "⚠️  Spec não encontrada no cache — fazendo repo-update..."
-            pod install --repo-update
-          else
-            cat /tmp/pod_install.log
+          if ! pod install --no-repo-update 2>&1 | tee /tmp/pod_install.log; then
+            if grep -qE "Unable to find|not found in any of|could not find compatible versions|None of your spec sources" /tmp/pod_install.log; then
+              echo "⚠️  Spec ausente no cache — fazendo repo-update..."
+              pod install --repo-update
+            else
+              exit 1
+            fi
           fi
 
       # Importa o certificado de distribuição Apple (P12 em base64)

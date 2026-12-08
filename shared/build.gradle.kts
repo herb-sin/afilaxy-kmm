@@ -83,9 +83,9 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.5.0")
 
                 // Firebase KMM
-                implementation("dev.gitlive:firebase-auth:2.1.0")
-                implementation("dev.gitlive:firebase-firestore:2.1.0")
-                implementation("dev.gitlive:firebase-functions:2.1.0")
+                implementation("dev.gitlive:firebase-auth:2.8.0")
+                implementation("dev.gitlive:firebase-firestore:2.8.0")
+                implementation("dev.gitlive:firebase-functions:2.8.0")
 
                 // Settings
                 implementation("com.russhwolf:multiplatform-settings:1.3.0")
