@@ -20,8 +20,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 
 data class CheckInState(
@@ -178,7 +179,7 @@ class CheckInViewModel(
                 humidity = _state.value.humidity,
                 hourOfDay = now.hour,
                 dayOfWeek = now.dayOfWeek.ordinal + 1,
-                monthOfYear = now.monthNumber
+                monthOfYear = now.month.number
             )
         }
     }
@@ -207,7 +208,7 @@ class CheckInViewModel(
                 humidity = _state.value.humidity,
                 hourOfDay = now.hour,
                 dayOfWeek = now.dayOfWeek.ordinal + 1,
-                monthOfYear = now.monthNumber
+                monthOfYear = now.month.number
             )
         }
     }

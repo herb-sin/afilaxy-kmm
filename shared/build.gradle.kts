@@ -82,7 +82,7 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
 
                 // DateTime
-                implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.5.0")
+                implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
 
                 // Firebase KMM
                 implementation("dev.gitlive:firebase-auth:2.8.0")
@@ -93,15 +93,15 @@ kotlin {
                 implementation("com.russhwolf:multiplatform-settings:1.3.0")
 
                 // Koin DI
-                implementation("io.insert-koin:koin-core:3.5.6")
+                implementation("io.insert-koin:koin-core:4.2.2")
 
                 // ViewModels compartilhados (KMP-ObservableViewModel, antigo KMM-ViewModel)
                 implementation("com.rickclephas.kmp:kmp-observableviewmodel-core:1.1.0")
 
                 // Ktor HTTP client (OpenMeteo + WAQI)
-                implementation("io.ktor:ktor-client-core:2.3.13")
-                implementation("io.ktor:ktor-client-content-negotiation:2.3.13")
-                implementation("io.ktor:ktor-serialization-kotlinx-json:2.3.13")
+                implementation("io.ktor:ktor-client-core:3.6.1")
+                implementation("io.ktor:ktor-client-content-negotiation:3.6.1")
+                implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.1")
             }
         }
 
@@ -112,10 +112,10 @@ kotlin {
         }
 
         androidMain.dependencies {
-            implementation("io.insert-koin:koin-android:3.5.6")
+            implementation("io.insert-koin:koin-android:4.2.2")
             implementation("com.google.android.gms:play-services-location:21.4.0")
             // Ktor engine Android
-            implementation("io.ktor:ktor-client-okhttp:2.3.13")
+            implementation("io.ktor:ktor-client-okhttp:3.6.1")
             // Health Connect — em standby até CNPJ/conta organização disponível
             // implementation("androidx.health.connect:connect-client:1.1.0-rc01")
             // EncryptedSharedPreferences — armazenamento seguro de preferências
@@ -124,7 +124,7 @@ kotlin {
 
         iosMain.dependencies {
             // Ktor engine iOS
-            implementation("io.ktor:ktor-client-darwin:2.3.13")
+            implementation("io.ktor:ktor-client-darwin:3.6.1")
         }
 
     } // sourceSets
