@@ -43,10 +43,6 @@ func safeGetHistoryViewModel() -> HistoryViewModel? {
     koinGet({ try KoinHelperKt.safeGetHistoryViewModel() }, tag: "HistoryViewModel")
 }
 
-func safeGetHomeViewModel() -> HomeViewModel? {
-    koinGet({ try KoinHelperKt.safeGetHomeViewModel() }, tag: "HomeViewModel")
-}
-
 func safeGetRiskViewModel() -> RiskViewModel? {
     koinGet({ try KoinHelperKt.safeGetRiskViewModel() }, tag: "RiskViewModel")
 }

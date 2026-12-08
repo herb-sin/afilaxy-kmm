@@ -94,10 +94,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-    
     buildFeatures {
         compose = true
         buildConfig = true
@@ -115,6 +111,13 @@ android {
         resources {
             excludes.add("/META-INF/{AL2.0,LGPL2.1}")
         }
+    }
+}
+
+// Fora do android {}: kotlinOptions dentro dele está obsoleto e vira erro no Kotlin 2.4 / AGP 9.x.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -162,10 +165,10 @@ dependencies {
     
     // Firebase (Android specific) — BOM atualizado 2025-03 (era 33.0.0)
     implementation(platform("com.google.firebase:firebase-bom:33.9.0"))
-    implementation("com.google.firebase:firebase-messaging-ktx")
-    implementation("com.google.firebase:firebase-auth-ktx")
-    implementation("com.google.firebase:firebase-firestore-ktx")
-    implementation("com.google.firebase:firebase-functions-ktx")
+    implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-functions")
     
     // Google Maps
     implementation("com.google.android.gms:play-services-maps:18.2.0")
@@ -193,7 +196,7 @@ dependencies {
 
     
     // Firebase Analytics
-    implementation("com.google.firebase:firebase-analytics-ktx")
+    implementation("com.google.firebase:firebase-analytics")
 
     // Firebase App Check — bloqueia acessos não autorizados ao Firestore/Auth
     implementation("com.google.firebase:firebase-appcheck-playintegrity")

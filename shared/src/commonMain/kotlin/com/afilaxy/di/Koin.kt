@@ -10,7 +10,6 @@ import com.afilaxy.presentation.history.HistoryViewModel
 import com.afilaxy.presentation.login.LoginViewModel
 import com.afilaxy.presentation.professional.CrmLookupViewModel
 import com.afilaxy.presentation.profile.ProfileViewModel
-import com.afilaxy.presentation.home.HomeViewModel
 import com.afilaxy.domain.repository.HealthRepository
 import com.afilaxy.presentation.act.ActViewModel
 import com.afilaxy.presentation.checkin.CheckInViewModel
@@ -66,7 +65,6 @@ fun sharedModule(): Module = module {
     factory { CrmLookupViewModel() }
     
     // New ViewModels for expanded features
-    factory { HomeViewModel(get(), get()) }
     factory { RiskViewModel(get(), get()) }
     factory { CheckInViewModel(get(), get(), get<HealthRepository>(), get<EnvironmentalRepository>(), get<LocationRepository>()) }
     factory { ActViewModel(get(), get()) }

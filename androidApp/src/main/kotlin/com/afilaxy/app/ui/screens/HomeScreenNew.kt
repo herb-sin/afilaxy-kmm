@@ -49,6 +49,9 @@ import com.afilaxy.app.ui.onboarding.CoachMarkTarget
 import com.afilaxy.app.ui.onboarding.HomeCoachMarkOverlay
 import com.afilaxy.app.ui.onboarding.PostLoginTour
 import com.afilaxy.app.ui.onboarding.rememberHomeCoachMarkState
+import com.afilaxy.domain.model.CheckInType
+import com.afilaxy.domain.repository.AuthRepository
+import com.afilaxy.domain.repository.CheckInRepository
 import com.afilaxy.domain.repository.PreferencesRepository
 import com.afilaxy.domain.repository.ReviewRepository
 import com.afilaxy.presentation.auth.AuthViewModel
@@ -84,6 +87,8 @@ fun HomeScreenNew(
     val actState by actViewModel.state.collectAsState()
     val prefsRepo: PreferencesRepository = koinInject()
     val reviewRepo: ReviewRepository = koinInject()
+    val checkInRepository: CheckInRepository = koinInject()
+    val authRepository: AuthRepository = koinInject()
     val scope = rememberCoroutineScope()
     var isHelperPending by rememberSaveable { mutableStateOf(false) }
     var helperIntended by rememberSaveable { mutableStateOf(false) }
@@ -190,12 +195,27 @@ fun HomeScreenNew(
     // LazyColumn abaixo, para que o overlay saiba a qual item rolar em cada passo.
     val hasRiskWidget = riskLat != 0.0 && riskLng != 0.0
     val checkInHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    val checkInMorningDone = prefsRepo.getBoolean("checkin_morning_done_$today", false)
-    val checkInEveningDone = prefsRepo.getBoolean("checkin_evening_done_$today", false)
+    // "Feito hoje" fica no aparelho; serverDoneSlots recebe o que o Firestore confirmou (abaixo).
+    var serverDoneSlots by remember { mutableStateOf(emptySet<String>()) }
+    val checkInMorningDone = prefsRepo.getBoolean("checkin_morning_done_$today", false) ||
+        "MORNING" in serverDoneSlots
+    val checkInEveningDone = prefsRepo.getBoolean("checkin_evening_done_$today", false) ||
+        "EVENING" in serverDoneSlots
     // Janelas do check-in em HomeRules (shared), as mesmas do iOS.
     val checkInType: String? = if (onNavigateToCheckIn != null) {
         com.afilaxy.domain.model.HomeRules.checkInTypeFor(checkInHour, checkInMorningDone, checkInEveningDone)?.name
     } else null
+    // Depois de reinstalar o app, ou com o check-in feito em outro aparelho, o cartão reaparecia.
+    // Confere no Firestore o check-in que o cartão pediria e, se já existe, esconde o cartão.
+    LaunchedEffect(checkInType) {
+        val slot = checkInType ?: return@LaunchedEffect
+        val uid = authRepository.getCurrentUserId() ?: return@LaunchedEffect
+        val done = checkInRepository.getTodayCheckIn(uid, CheckInType.valueOf(slot)).getOrNull() != null
+        if (done) {
+            prefsRepo.putBoolean("checkin_${slot.lowercase()}_done_$today", true)
+            serverDoneSlots = serverDoneSlots + slot
+        }
+    }
 
     // Nunca durante um pedido ativo: a pergunta é sobre crises que já passaram.
     // postCrisisFollowUpOpen segura o card na lista depois da última resposta (a fila já

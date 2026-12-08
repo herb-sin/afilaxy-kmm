@@ -197,6 +197,7 @@ struct HomeView: View {
             container.emergency.vm?.loadPendingPostCrisis()
             actWrapper.loadLatest()
             fetchLocationForRisk()
+            CheckInDoneSync.syncToday()
             helperIntendedValue = container.emergency.state?.isHelperMode == true
             // Dispara sempre que o usuário acabou de concluir login/cadastro nesta sessão
             // (PostLoginTourFlag.pending não é persistido — ver documentação da classe).

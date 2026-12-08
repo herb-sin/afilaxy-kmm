@@ -7,7 +7,6 @@ import com.afilaxy.presentation.emergency.EmergencyViewModel
 import com.afilaxy.presentation.history.HistoryViewModel
 import com.afilaxy.presentation.login.LoginViewModel
 import com.afilaxy.presentation.profile.ProfileViewModel
-import com.afilaxy.presentation.home.HomeViewModel
 import com.afilaxy.presentation.risk.RiskViewModel
 
 import com.afilaxy.util.Logger
@@ -66,12 +65,6 @@ fun safeGetProfileViewModel(): ProfileViewModel {
 fun safeGetHistoryViewModel(): HistoryViewModel {
     Logger.d(TAG, "safeGetHistoryViewModel")
     return getKoin().get<HistoryViewModel>().also { Logger.d(TAG, "HistoryViewModel OK") }
-}
-
-@Throws(Exception::class)
-fun safeGetHomeViewModel(): HomeViewModel {
-    Logger.d(TAG, "safeGetHomeViewModel")
-    return getKoin().get<HomeViewModel>().also { Logger.d(TAG, "HomeViewModel OK") }
 }
 
 @Throws(Exception::class)

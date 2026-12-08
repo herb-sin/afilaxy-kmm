@@ -345,7 +345,6 @@ class ViewModelProvider {
     func getEmergencyViewModel() -> EmergencyViewModel? { safeGetEmergencyViewModel() }
     func getProfileViewModel() -> ProfileViewModel? { safeGetProfileViewModel() }
     func getHistoryViewModel() -> HistoryViewModel? { safeGetHistoryViewModel() }
-    func getHomeViewModel() -> HomeViewModel? { safeGetHomeViewModel() }
     func getCheckInViewModel() -> CheckInViewModel? { safeGetCheckInViewModel() }
     func getActViewModel() -> ActViewModel? { safeGetActViewModel() }
 
