@@ -328,6 +328,8 @@ jobs:
       # Upload ao TestFlight via xcrun altool
       # Nota: uploadAndDistribute=true é ignorado silenciosamente com signingStyle=manual no Xcode 16
       - name: Upload to TestFlight
+        # Rodado à mão numa branch (Run workflow), só compila: o TestFlight recebe apenas o main.
+        if: github.ref == 'refs/heads/main'
         run: |
           # xcrun altool procura a chave em ~/.appstoreconnect/private_keys/
           mkdir -p ~/.appstoreconnect/private_keys
