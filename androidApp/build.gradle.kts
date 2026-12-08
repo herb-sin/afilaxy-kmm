@@ -10,7 +10,10 @@ plugins {
 
 android {
     namespace = "com.afilaxy.app"
-    compileSdk = 36
+    compileSdk {
+        // 37.1: o Compose 1.13 exige a versão menor do SDK 37
+        version = release(37) { minorApiLevel = 1 }
+    }
     
     defaultConfig {
         applicationId = "com.afilaxy.app"
@@ -128,8 +131,8 @@ dependencies {
     // Shared KMM module
     implementation(project(":shared"))
     
-    // Compose BOM — atualizado 2025-03 (era 2024.06.00)
-    val composeBom = platform("androidx.compose:compose-bom:2025.02.00")
+    // Compose BOM (UI 1.13 / Material3 1.5 — exigem compileSdk 37.1)
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
     
     // Compose
@@ -141,25 +144,19 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // Material3 Adaptive — NOVO
-    implementation("androidx.compose.material3.adaptive:adaptive:1.1.0")
-    implementation("androidx.compose.material3.adaptive:adaptive-layout:1.1.0")
-    implementation("androidx.compose.material3.adaptive:adaptive-navigation:1.1.0")
-    implementation("androidx.window:window:1.3.0")
-
     // Coil — carregamento de imagens (AsyncImage)
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     
-    // Navigation Compose — atualizado 2025-03 (era 2.7.7)
-    implementation("androidx.navigation:navigation-compose:2.8.9")
+    // Navigation Compose
+    implementation("androidx.navigation:navigation-compose:2.10.2")
     
     // Lifecycle
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     
-    // Koin — atualizado 2025-03 (era 3.5.0)
+    // Koin
     implementation("io.insert-koin:koin-android:3.5.6")
     implementation("io.insert-koin:koin-androidx-compose:3.5.6")
     

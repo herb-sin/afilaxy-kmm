@@ -1093,7 +1093,7 @@ private fun DemographicsFields(
             label = { Text("UF onde mora (opcional)") },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ufMenuOpen) },
             shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth()
         )
         ExposedDropdownMenu(expanded = ufMenuOpen, onDismissRequest = { ufMenuOpen = false }) {
             (listOf("") + BRAZIL_UFS).forEach { uf ->
