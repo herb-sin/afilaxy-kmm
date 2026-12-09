@@ -50,8 +50,15 @@ data class CoachMarkTarget(
  * Estado do tour de boas-vindas da Home. A lista de [targets] é definida pela própria tela
  * (que já sabe quais cards existem nesta sessão, ex.: card de check-in pode não existir fora
  * da janela horária).
+ *
+ * A lista muda enquanto a Home carrega (risco, pós-crise e check-in chegam depois e deslocam
+ * as posições dos cards), mas o estado é o mesmo: só os alvos são atualizados. Se o estado
+ * fosse recriado a cada mudança, um tour iniciado logo após o primeiro login seria perdido.
  */
-class HomeCoachMarkState(val targets: List<CoachMarkTarget>) {
+class HomeCoachMarkState(targets: List<CoachMarkTarget>) {
+    var targets by mutableStateOf(targets)
+        private set
+
     var currentStep by mutableStateOf(0)
         private set
 
@@ -62,6 +69,16 @@ class HomeCoachMarkState(val targets: List<CoachMarkTarget>) {
         if (targets.isEmpty()) return
         currentStep = 0
         isActive = true
+    }
+
+    internal fun updateTargets(newTargets: List<CoachMarkTarget>) {
+        if (newTargets == targets) return
+        targets = newTargets
+        if (newTargets.isEmpty()) {
+            dismiss()
+        } else if (currentStep > newTargets.lastIndex) {
+            currentStep = newTargets.lastIndex
+        }
     }
 
     fun dismiss() {
@@ -78,7 +95,12 @@ class HomeCoachMarkState(val targets: List<CoachMarkTarget>) {
 }
 
 @Composable
-fun rememberHomeCoachMarkState(targets: List<CoachMarkTarget>) = remember(targets) { HomeCoachMarkState(targets) }
+fun rememberHomeCoachMarkState(targets: List<CoachMarkTarget>): HomeCoachMarkState {
+    val state = remember { HomeCoachMarkState(targets) }
+    // Mesmo padrão do rememberUpdatedState: atualiza o estado lembrado durante a composição
+    state.updateTargets(targets)
+    return state
+}
 
 /**
  * Overlay de "spotlight": escurece a tela inteira e recorta um retângulo arredondado

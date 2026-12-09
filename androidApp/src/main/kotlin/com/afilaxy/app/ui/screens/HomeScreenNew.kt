@@ -267,11 +267,12 @@ fun HomeScreenNew(
             coachState.start()
         }
     }
-    LaunchedEffect(coachState.isActive, coachState.currentStep) {
-        if (coachState.isActive) {
-            coachState.targets.getOrNull(coachState.currentStep)?.let { target ->
-                coachListState.animateScrollToItem(target.lazyListIndex)
-            }
+    // Rola até o card do passo atual; reage também quando a posição dele muda porque
+    // outro card (risco, pós-crise, check-in) apareceu acima durante o carregamento.
+    val coachTargetIndex = coachState.targets.getOrNull(coachState.currentStep)?.lazyListIndex
+    LaunchedEffect(coachState.isActive, coachTargetIndex) {
+        if (coachState.isActive && coachTargetIndex != null) {
+            coachListState.animateScrollToItem(coachTargetIndex)
         }
     }
 
