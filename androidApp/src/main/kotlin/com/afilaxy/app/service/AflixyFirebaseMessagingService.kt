@@ -91,6 +91,10 @@ class AflixyFirebaseMessagingService : FirebaseMessagingService() {
         }
     }
 
+    // Token de notificação obsoleto, mas ainda válido. O substituto (register/onRegistered)
+    // entrega o ID da instalação em vez do token e exige mudar o envio nas Functions
+    // antes; essa migração é feita à parte.
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         Log.d("FCM", "Novo token registrado")
