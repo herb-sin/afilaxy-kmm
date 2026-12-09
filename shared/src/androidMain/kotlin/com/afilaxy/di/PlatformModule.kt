@@ -12,6 +12,10 @@ import org.koin.dsl.module
 import android.content.Context
 
 actual fun platformModule() = module {
+    // EncryptedSharedPreferences está obsoleto, mas segue funcionando. Guarda só o
+    // consentimento de analytics e o id da sessão local. Trocar sem copiar os valores
+    // perderia o id da sessão (logout na atualização); migrar só se a biblioteca sair.
+    @Suppress("DEPRECATION")
     single<Settings> {
         val context: Context = get()
         val prefs = try {
