@@ -2,8 +2,6 @@ package com.afilaxy.app.ui.screens
 
 import android.app.Activity
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,17 +32,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import com.afilaxy.app.R
 import com.afilaxy.app.security.InputSanitizer
 import com.afilaxy.app.util.FcmHelper
 import com.afilaxy.domain.repository.AuthRepository
 import com.afilaxy.presentation.login.LoginViewModel
 import com.afilaxy.util.FileLogger
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.OAuthProvider
-import com.google.android.gms.common.api.ApiException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -73,29 +76,33 @@ fun LoginScreen(
     var logoTapCount by remember { mutableStateOf(0) }
     var showLogViewer by remember { mutableStateOf(false) }
 
-    val googleSignInClient = remember {
-        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestIdToken(context.getString(R.string.default_web_client_id))
-            .requestEmail()
-            .build()
-        GoogleSignIn.getClient(context, gso)
-    }
+    val credentialManager = remember { CredentialManager.create(context) }
 
-    val googleSignInLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
-        try {
-            val account = task.getResult(ApiException::class.java)
-            val idToken = account.idToken
-            if (idToken != null) {
-                viewModel.onGoogleSignInResult(idToken, null)
-            } else {
-                viewModel.onGoogleSignInError("ID Token nulo — web_client_id não configurado no Firebase")
-            }
-        } catch (e: ApiException) {
-            if (e.statusCode != 12501) { // 12501 = usuário cancelou
-                viewModel.onGoogleSignInError("Google Sign-In falhou (código ${e.statusCode})")
+    // Login com Google pelo Credential Manager. A opção do botão ("Fazer login com o Google")
+    // sempre mostra a escolha de conta, mesmo que já haja uma sessão Google no aparelho.
+    fun signInWithGoogle() {
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(
+                GetSignInWithGoogleOption.Builder(context.getString(R.string.default_web_client_id)).build()
+            )
+            .build()
+        coroutineScope.launch {
+            try {
+                val credential = credentialManager.getCredential(context, request).credential
+                if (credential is CustomCredential &&
+                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                    viewModel.onGoogleSignInResult(idToken, null)
+                } else {
+                    viewModel.onGoogleSignInError("Google Sign-In retornou uma credencial inesperada")
+                }
+            } catch (e: GetCredentialCancellationException) {
+                // Usuário fechou o seletor: sem mensagem de erro
+            } catch (e: GoogleIdTokenParsingException) {
+                viewModel.onGoogleSignInError("Google Sign-In falhou (resposta inválida)")
+            } catch (e: GetCredentialException) {
+                viewModel.onGoogleSignInError("Google Sign-In falhou (${e::class.simpleName})")
             }
         }
     }
@@ -257,12 +264,7 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedButton(
-                onClick = {
-                    // Força exibir o seletor de contas mesmo que já haja uma sessão Google
-                    googleSignInClient.signOut().addOnCompleteListener {
-                        googleSignInLauncher.launch(googleSignInClient.signInIntent)
-                    }
-                },
+                onClick = { signInWithGoogle() },
                 enabled = !state.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()

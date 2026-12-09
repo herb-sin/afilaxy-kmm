@@ -185,8 +185,10 @@ dependencies {
     // multiplatform-settings — necessário para injetar Settings no AnalyticsManager
     implementation("com.russhwolf:multiplatform-settings:1.3.0")
 
-    // Google Sign-In
-    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    // Login com Google pelo Credential Manager (substitui o GoogleSignIn obsoleto do play-services-auth)
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
 
     // WorkManager — agendamento de check-ins matinal e noturno
     implementation("androidx.work:work-runtime-ktx:2.12.0")
