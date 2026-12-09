@@ -393,7 +393,10 @@ fun LoginScreen(
 @Composable
 private fun LogViewerSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var logContent by remember { mutableStateOf("Carregando...") }
 
     LaunchedEffect(Unit) {

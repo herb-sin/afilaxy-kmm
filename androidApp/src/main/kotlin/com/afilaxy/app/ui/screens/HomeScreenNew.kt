@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -423,7 +424,7 @@ fun HomeScreenNew(
         )
     ) {
         Icon(
-            Icons.Filled.ExitToApp,
+            Icons.AutoMirrored.Filled.ExitToApp,
             contentDescription = "Sair da conta",
             modifier = Modifier.size(20.dp)
         )
