@@ -93,4 +93,4 @@ private fun ActHistoryRow(result: AsthmaControlTestResult) {
 }
 
 private fun formatDate(timestamp: Long): String =
-    SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(timestamp))
+    SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("pt-BR")).format(Date(timestamp))

@@ -7,7 +7,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Accessible
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
@@ -294,7 +296,10 @@ fun ProfileScreenNew(
     if (showEditSheet) {
         ModalBottomSheet(
             onDismissRequest = { showEditSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            )
         ) {
             EditProfileSheetContent(
                 name = editName,           onNameChange = { editName = it },
@@ -511,7 +516,7 @@ private fun AgendaHistoryItem(event: EmergencyHistory) {
         else        -> event.status
     }
     val dateStr = remember(event.timestamp) {
-        SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(Date(event.timestamp))
+        SimpleDateFormat("dd/MM HH:mm", Locale.forLanguageTag("pt-BR")).format(Date(event.timestamp))
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(statusColor, CircleShape))
@@ -694,7 +699,7 @@ private fun EditProfileSheetContent(
                         TextButton(onClick = onSevereConfirm) { Text("Continua correto") }
                     }
                     severeUpdatedAt > 0L -> Text(
-                        "Informado em " + java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("pt", "BR"))
+                        "Informado em " + java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.forLanguageTag("pt-BR"))
                             .format(java.util.Date(severeUpdatedAt)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -747,13 +752,13 @@ private fun EditProfileSheetContent(
         // Seção 2c: Informações para quem for te ajudar — só visível ao Helper numa
         // emergência ativa; não alimenta o motor de risco (propósito diferente das comorbidades).
         item {
-            EditSection(icon = Icons.Default.Help, title = "Informações para quem for te ajudar") {
+            EditSection(icon = Icons.AutoMirrored.Filled.Help, title = "Informações para quem for te ajudar") {
                 ProfileInfoBox("Mostradas só para quem aceitar seu pedido de ajuda numa emergência.")
                 ProfileSwitchRow(
                     label = "Uso cadeira de rodas",
                     checked = hasWheelchair,
                     onCheckedChange = onHasWheelchairChange,
-                    icon = Icons.Default.Accessible
+                    icon = Icons.AutoMirrored.Filled.Accessible
                 )
                 ProfileSwitchRow(
                     label = "Baixa visão ou cegueira",

@@ -361,7 +361,7 @@ private fun FilterBottomSheet(
     onFilterSelected: (HistoryFilter) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     
     ModalBottomSheet(
         onDismissRequest = onDismiss,

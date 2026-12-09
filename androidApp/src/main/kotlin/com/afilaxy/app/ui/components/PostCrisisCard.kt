@@ -289,7 +289,7 @@ private enum class WaitlistStep { IDLE, CONSENT, DONE }
 
 /** "Pedido de hoje às 07:12", "de ontem às 22:40" ou "de terça às 07:12". */
 private fun requestLabel(requestedAt: Long): String {
-    val locale = Locale("pt", "BR")
+    val locale = Locale.forLanguageTag("pt-BR")
     val time = SimpleDateFormat("HH:mm", locale).format(requestedAt)
     val req = Calendar.getInstance().apply { timeInMillis = requestedAt }
     val today = Calendar.getInstance()

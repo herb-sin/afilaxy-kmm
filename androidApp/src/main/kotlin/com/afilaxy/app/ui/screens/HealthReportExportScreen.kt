@@ -686,7 +686,7 @@ private object WellbeingPDFAndroid {
             append("${g.presentCount} de 4")
             if (g.noDataCount > 0) append(" (${g.noDataCount} sem dados)")
         }
-        val weekFmt = SimpleDateFormat("dd/MM", Locale("pt", "BR"))
+        val weekFmt = SimpleDateFormat("dd/MM", Locale.forLanguageTag("pt-BR"))
         val weeksText = g.weeks.mapIndexed { i, w ->
             "S${i + 1} ${weekFmt.format(Date(w.startMs))}–${weekFmt.format(Date(w.startMs + WEEK_MS - DAY_MS))}"
         }.joinToString(" · ")
@@ -980,9 +980,9 @@ private object WellbeingPDFAndroid {
         null -> "Não perguntado (teste anterior)"
     }
 
-    private fun dateFmt(d: Date) = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(d)
+    private fun dateFmt(d: Date) = SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("pt-BR")).format(d)
 
-    private fun dateTimeFmt(d: Date) = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(d)
+    private fun dateTimeFmt(d: Date) = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.forLanguageTag("pt-BR")).format(d)
 
     /** Ano de nascimento com a idade aproximada (só o ano é coletado: pode variar 1 ano). */
     private fun birthYearText(r: WellbeingReportAndroid): String {
