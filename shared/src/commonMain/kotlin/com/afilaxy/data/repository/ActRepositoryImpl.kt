@@ -62,17 +62,19 @@ class ActRepositoryImpl(
             .get().documents
 
         return docs.mapNotNull { doc ->
+            // Respostas, nota e data são obrigatórias (as regras exigem e a nota é a soma).
+            // Um resultado incompleto é descartado: um valor padrão inventaria uma nota de ACT.
             try {
                 AsthmaControlTestResult(
                     id = doc.id,
                     userId = userId,
-                    timestamp = doc.get<Long>("timestamp") ?: 0L,
-                    activityImpairment = doc.get<Long>("activityImpairment")?.toInt() ?: 0,
-                    shortnessOfBreath = doc.get<Long>("shortnessOfBreath")?.toInt() ?: 0,
-                    nighttimeSymptoms = doc.get<Long>("nighttimeSymptoms")?.toInt() ?: 0,
-                    rescueMedicationUse = doc.get<Long>("rescueMedicationUse")?.toInt() ?: 0,
-                    selfRatedControl = doc.get<Long>("selfRatedControl")?.toInt() ?: 0,
-                    score = doc.get<Long>("score")?.toInt() ?: 0,
+                    timestamp = doc.get<Long>("timestamp"),
+                    activityImpairment = doc.get<Long>("activityImpairment").toInt(),
+                    shortnessOfBreath = doc.get<Long>("shortnessOfBreath").toInt(),
+                    nighttimeSymptoms = doc.get<Long>("nighttimeSymptoms").toInt(),
+                    rescueMedicationUse = doc.get<Long>("rescueMedicationUse").toInt(),
+                    selfRatedControl = doc.get<Long>("selfRatedControl").toInt(),
+                    score = doc.get<Long>("score").toInt(),
                     oralSteroidCourse4w = doc.getOrNull<Boolean>("oralSteroidCourse4w"),
                     emergencyVisit4w = doc.getOrNull<Boolean>("emergencyVisit4w")
                 )
