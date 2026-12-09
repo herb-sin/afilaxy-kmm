@@ -150,14 +150,13 @@ class EmergencyRepositoryImpl(
                 repository.getEnvironmentalData(latitude, longitude).getOrNull()
             } ?: return
 
-            val fields = buildList<Pair<String, Any?>> {
-                add("envTemperature" to env.temperatureCelsius.toDouble())
-                add("envHumidity" to env.humidity.toDouble())
-                env.aqi?.let { add("envAqi" to it) }
-                env.pm25?.let { add("envPm25" to it.toDouble()) }
-                add("envCapturedAt" to getCurrentTimeMillis())
+            firestore.collection("emergency_requests").document(emergencyId).updateFields {
+                "envTemperature" to env.temperatureCelsius.toDouble()
+                "envHumidity" to env.humidity.toDouble()
+                env.aqi?.let { "envAqi" to it }
+                env.pm25?.let { "envPm25" to it.toDouble() }
+                "envCapturedAt" to getCurrentTimeMillis()
             }
-            firestore.collection("emergency_requests").document(emergencyId).update(*fields.toTypedArray())
         } catch (e: Exception) {
             com.afilaxy.util.Logger.w("EmergencyRepo", "Contexto ambiental não gravado em $emergencyId: ${e.message}")
         }
@@ -180,10 +179,10 @@ class EmergencyRepositoryImpl(
 
             firestore.collection("emergency_requests")
                 .document(emergencyId)
-                .update(
-                    "active" to false,
+                .updateFields {
+                    "active" to false
                     "status" to "cancelled"
-                )
+                }
             Result.success(true)
         } catch (e: Exception) {
             Result.failure(e)
@@ -302,14 +301,13 @@ class EmergencyRepositoryImpl(
                     val requesterId = pingDoc.get<String?>("requesterId")
                     if (requesterId == userId) throw Exception("Não é possível aceitar sua própria emergência")
 
-                    update(
-                        emergencyRef,
-                        "status" to "matched",
-                        "helperId" to userId,
-                        "helperName" to helperName,
-                        "matchedAt" to getCurrentTimeMillis(),
+                    updateFields(emergencyRef) {
+                        "status" to "matched"
+                        "helperId" to userId
+                        "helperName" to helperName
+                        "matchedAt" to getCurrentTimeMillis()
                         "expiresAt" to (getCurrentTimeMillis() + EMERGENCY_TIMEOUT_MS)
-                    )
+                    }
                 }
             }
             
@@ -367,7 +365,10 @@ class EmergencyRepositoryImpl(
                 .get()
 
             for (doc in requesterDocs.documents) {
-                doc.reference.update("active" to false, "status" to "cancelled")
+                doc.reference.updateFields {
+                    "active" to false
+                    "status" to "cancelled"
+                }
             }
 
             val helperDocs = firestore.collection("emergency_requests")
@@ -375,7 +376,10 @@ class EmergencyRepositoryImpl(
                 .get()
 
             for (doc in helperDocs.documents) {
-                doc.reference.update("active" to false, "status" to "cancelled")
+                doc.reference.updateFields {
+                    "active" to false
+                    "status" to "cancelled"
+                }
             }
 
             Result.success(true)
@@ -457,13 +461,13 @@ class EmergencyRepositoryImpl(
                     }
 
                     if (status == EmergencyStatus.RESOLVED) {
-                        update(emergencyRef,
-                            "status" to status.dbValue,
-                            "active" to false,
+                        updateFields(emergencyRef) {
+                            "status" to status.dbValue
+                            "active" to false
                             "resolvedAt" to getCurrentTimeMillis()
-                        )
+                        }
                     } else {
-                        update(emergencyRef, "status" to status.dbValue)
+                        updateFields(emergencyRef) { "status" to status.dbValue }
                     }
                 }
             }

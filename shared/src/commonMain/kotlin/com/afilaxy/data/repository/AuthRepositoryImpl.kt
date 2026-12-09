@@ -191,7 +191,7 @@ class AuthRepositoryImpl(
             firestore
                 .collection("users")
                 .document(firebaseUser.uid)
-                .update("fcmToken" to token)
+                .updateFields { "fcmToken" to token }
         } catch (e: Exception) {
             // FCM token failure means the user won't receive push alerts — log at error level.
             Logger.e("AuthRepository", "Falha ao atualizar FCM token uid=${firebaseUser.uid}: ${e.message}", e)
