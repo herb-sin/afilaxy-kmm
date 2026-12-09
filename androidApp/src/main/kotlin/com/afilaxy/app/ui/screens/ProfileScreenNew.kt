@@ -25,11 +25,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.insert
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.afilaxy.app.ui.theme.ThemeState
 import com.afilaxy.domain.model.BRAZIL_UFS
@@ -604,12 +607,10 @@ private fun EditProfileSheetContent(
                     isError = nameError,
                     errorMessage = if (nameError) "Nome é obrigatório" else null
                 )
-                ProfileTextField(
+                PhoneTextField(
                     label = "Telefone",
-                    value = phone,
-                    onValueChange = onPhoneDigits,
-                    keyboardType = KeyboardType.Phone,
-                    visualTransformation = BrPhoneVisualTransformation
+                    digits = phone,
+                    onDigitsChange = onPhoneDigits
                 )
                 ProfileTextField(
                     label = "Ano de nascimento (opcional)",
@@ -779,12 +780,10 @@ private fun EditProfileSheetContent(
         item {
             EditSection(icon = Icons.Default.ContactPhone, title = "Contato de Emergência") {
                 ProfileTextField("Nome", emergName, onEmergNameChange)
-                ProfileTextField(
+                PhoneTextField(
                     label = "Telefone",
-                    value = emergPhone,
-                    onValueChange = onEmergPhoneDigits,
-                    keyboardType = KeyboardType.Phone,
-                    visualTransformation = BrPhoneVisualTransformation
+                    digits = emergPhone,
+                    onDigitsChange = onEmergPhoneDigits
                 )
                 ProfileTextField("Parentesco (ex: Mãe)", emergRel, onEmergRelChange)
             }
@@ -1130,8 +1129,7 @@ private fun ProfileTextField(
     singleLine: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
     isError: Boolean = false,
-    errorMessage: String? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None
+    errorMessage: String? = null
 ) {
     Column {
         OutlinedTextField(
@@ -1142,8 +1140,7 @@ private fun ProfileTextField(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            isError = isError,
-            visualTransformation = visualTransformation
+            isError = isError
         )
         if (isError && errorMessage != null) {
             Text(
@@ -1156,43 +1153,55 @@ private fun ProfileTextField(
     }
 }
 
-// ── BrPhoneVisualTransformation ───────────────────────────────────────────────────
+// ── Telefone com máscara ─────────────────────────────────────────────────────────
 
-private object BrPhoneVisualTransformation : VisualTransformation {
-    // Posição do dígito i na string formatada (base-0)
-    private val offsets10 = intArrayOf(1, 2, 5, 6, 7, 8, 10, 11, 12, 13)   // (XX) XXXX-XXXX
-    private val offsets11 = intArrayOf(1, 2, 5, 6, 7, 8, 9, 11, 12, 13, 14) // (XX) XXXXX-XXXX
+/**
+ * Campo de telefone: o texto guardado tem só dígitos (até 11) e a máscara
+ * (XX) XXXX-XXXX / (XX) XXXXX-XXXX é aplicada só na exibição. O cursor acompanha a
+ * máscara sozinho (OutputTransformation), sem mapeamento manual de posições.
+ */
+@Composable
+private fun PhoneTextField(
+    label: String,
+    digits: String,
+    onDigitsChange: (String) -> Unit
+) {
+    val state = remember { TextFieldState(digits) }
+    val currentOnDigitsChange by rememberUpdatedState(onDigitsChange)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { currentOnDigitsChange(it) }
+    }
+    // Valor trocado por fora (ex.: o perfil chegou ou foi atualizado com a folha aberta)
+    LaunchedEffect(digits) {
+        if (digits != state.text.toString()) state.setTextAndPlaceCursorAtEnd(digits)
+    }
+    OutlinedTextField(
+        state = state,
+        label = { Text(label) },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        inputTransformation = PhoneDigitsOnly,
+        outputTransformation = BrPhoneMask
+    )
+}
 
-    override fun filter(text: AnnotatedString): TransformedText {
-        val digits = text.text
-        val n = digits.length
-        val is11 = n >= 11
+/** Mantém só dígitos, até 11 (DDD + 9 dígitos); vale também para texto colado. */
+private val PhoneDigitsOnly = InputTransformation {
+    val current = asCharSequence().toString()
+    val digits = current.filter { it.isDigit() }.take(11)
+    if (digits != current) replace(0, length, digits)
+}
 
-        val formatted = when {
-            n == 0 -> ""
-            n <= 2 -> "(${digits}"
-            n <= 6 -> "(${digits.substring(0, 2)}) ${digits.substring(2)}"
-            n <= 10 -> "(${digits.substring(0, 2)}) ${digits.substring(2, 6)}-${digits.substring(6)}"
-            else -> "(${digits.substring(0, 2)}) ${digits.substring(2, 7)}-${digits.substring(7, 11)}"
-        }
-
-        val arr = if (is11) offsets11 else offsets10
-
-        val offsetMapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int = when {
-                offset <= 0 -> 0
-                offset <= n -> arr[offset - 1] + 1
-                else -> formatted.length
-            }
-
-            override fun transformedToOriginal(offset: Int): Int {
-                if (offset <= 0) return 0
-                var i = n - 1
-                while (i >= 0 && arr[i] >= offset) i--
-                return (i + 1).coerceIn(0, n)
-            }
-        }
-
-        return TransformedText(AnnotatedString(formatted), offsetMapping)
+private object BrPhoneMask : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        val n = length
+        if (n == 0) return
+        // Inserções da direita para a esquerda, para os índices continuarem os dos dígitos
+        val hyphenAt = if (n >= 11) 7 else 6
+        if (n > hyphenAt) insert(hyphenAt, "-")
+        if (n > 2) insert(2, ") ")
+        insert(0, "(")
     }
 }

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
@@ -26,8 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +69,14 @@ fun LoginScreen(
     val context = LocalContext.current
 
     var passwordVisible by remember { mutableStateOf(false) }
+    // Senha num TextFieldState (API dos campos seguros), só em memória — sem rememberSaveable,
+    // para não ir ao estado salvo do Android. Cada mudança segue para o ViewModel.
+    val passwordState = remember { TextFieldState(state.password) }
+    LaunchedEffect(passwordState) {
+        snapshotFlow { passwordState.text.toString() }.collect { typed ->
+            if (typed != viewModel.currentState().password) viewModel.onPasswordChange(typed)
+        }
+    }
     var resetEmailSent by remember { mutableStateOf(false) }
     var resetError by remember { mutableStateOf<String?>(null) }
 
@@ -178,9 +186,8 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(16.dp))
             
             // Campo de Senha
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = viewModel::onPasswordChange,
+            OutlinedSecureTextField(
+                state = passwordState,
                 label = { Text(stringResource(R.string.login_password)) },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                 trailingIcon = {
@@ -191,18 +198,15 @@ fun LoginScreen(
                         )
                     }
                 },
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done
                 ),
-                keyboardActions = KeyboardActions(
-                    onDone = { 
-                        focusManager.clearFocus()
-                        viewModel.onLoginClick()
-                    }
-                ),
-                singleLine = true,
+                onKeyboardAction = {
+                    focusManager.clearFocus()
+                    viewModel.onLoginClick()
+                },
                 enabled = !state.isLoading,
                 modifier = Modifier.fillMaxWidth()
             )

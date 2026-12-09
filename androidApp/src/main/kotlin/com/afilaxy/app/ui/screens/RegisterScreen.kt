@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -18,8 +20,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.afilaxy.presentation.auth.AuthViewModel
@@ -41,8 +41,12 @@ fun RegisterScreen(
     
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
+    // Senhas em TextFieldState (API dos campos seguros), só em memória — sem rememberSaveable,
+    // para não irem ao estado salvo do Android
+    val passwordState = remember { TextFieldState() }
+    val confirmPasswordState = remember { TextFieldState() }
+    val password = passwordState.text.toString()
+    val confirmPassword = confirmPasswordState.text.toString()
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
     
@@ -143,9 +147,8 @@ fun RegisterScreen(
             Spacer(modifier = Modifier.height(16.dp))
             
             // Campo de Senha
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
+            OutlinedSecureTextField(
+                state = passwordState,
                 label = { Text("Senha") },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                 trailingIcon = {
@@ -156,21 +159,18 @@ fun RegisterScreen(
                         )
                     }
                 },
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Next
                 ),
-                keyboardActions = KeyboardActions(
-                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                ),
+                onKeyboardAction = { focusManager.moveFocus(FocusDirection.Down) },
                 supportingText = {
                     if (password.isNotEmpty() && password.length < 6) {
                         Text("A senha deve ter no mínimo 6 caracteres")
                     }
                 },
                 isError = password.isNotEmpty() && password.length < 6,
-                singleLine = true,
                 enabled = !state.isLoading,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -178,9 +178,8 @@ fun RegisterScreen(
             Spacer(modifier = Modifier.height(16.dp))
             
             // Campo de Confirmar Senha
-            OutlinedTextField(
-                value = confirmPassword,
-                onValueChange = { confirmPassword = it },
+            OutlinedSecureTextField(
+                state = confirmPasswordState,
                 label = { Text("Confirmar senha") },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                 trailingIcon = {
@@ -191,26 +190,23 @@ fun RegisterScreen(
                         )
                     }
                 },
-                visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                textObfuscationMode = if (confirmPasswordVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done
                 ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        focusManager.clearFocus()
-                        if (isFormValid) {
-                            viewModel.onRegister(email, password, name)
-                        }
+                onKeyboardAction = {
+                    focusManager.clearFocus()
+                    if (isFormValid) {
+                        viewModel.onRegister(email, password, name)
                     }
-                ),
+                },
                 supportingText = {
                     if (confirmPassword.isNotEmpty() && !passwordsMatch) {
                         Text("As senhas não coincidem")
                     }
                 },
                 isError = confirmPassword.isNotEmpty() && !passwordsMatch,
-                singleLine = true,
                 enabled = !state.isLoading,
                 modifier = Modifier.fillMaxWidth()
             )
