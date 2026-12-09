@@ -68,7 +68,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+        // Token de notificação obsoleto, mas ainda válido. O substituto (register/onRegistered)
+        // entrega o ID da instalação em vez do token e exige mudar o envio nas Functions
+        // antes; essa migração é feita à parte.
+        @Suppress("DEPRECATION")
+        val fcmTokenTask = FirebaseMessaging.getInstance().token
+        fcmTokenTask.addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 android.util.Log.d("FCM", "Token obtido com sucesso")
                 // Atualiza token no Firestore sempre que o app inicia com usuário autenticado
