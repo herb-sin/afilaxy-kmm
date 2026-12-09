@@ -291,9 +291,9 @@ class EmergencyRepositoryImpl(
 
                     if (!pingDoc.exists) throw Exception("Emergência não encontrada")
 
-                    val isActive = pingDoc.get<Boolean>("active") ?: false
+                    val isActive = pingDoc.getOrNull<Boolean>("active") ?: false
                     val currentHelperId = pingDoc.get<String?>("helperId")
-                    val currentStatus = pingDoc.get<String>("status") ?: ""
+                    val currentStatus = pingDoc.getOrNull<String>("status") ?: ""
 
                     if (!isActive) throw Exception("Emergência não está ativa")
                     if (currentHelperId != null || currentStatus != "waiting") throw Exception("Emergência já foi aceita")
@@ -337,7 +337,7 @@ class EmergencyRepositoryImpl(
                 .get()
 
             for (doc in requesterQuery.documents) {
-                val expiresAt = doc.get<Long>("expiresAt") ?: 0L
+                val expiresAt = doc.getOrNull<Long>("expiresAt") ?: 0L
                 if (expiresAt > currentTime) return Result.success(doc.id)
             }
 
@@ -346,7 +346,7 @@ class EmergencyRepositoryImpl(
                 .get()
 
             for (doc in helperQuery.documents) {
-                val expiresAt = doc.get<Long>("expiresAt") ?: 0L
+                val expiresAt = doc.getOrNull<Long>("expiresAt") ?: 0L
                 if (expiresAt > currentTime) return Result.success(doc.id)
             }
 
@@ -390,7 +390,7 @@ class EmergencyRepositoryImpl(
                 ?: return Result.failure(IllegalStateException("User not authenticated"))
             
             val doc = firestore.collection("helpers").document(userId).get()
-            val isActive = doc.get<Boolean>("isActive") ?: false
+            val isActive = doc.getOrNull<Boolean>("isActive") ?: false
             
             Result.success(isActive)
         } catch (e: Exception) {
@@ -525,9 +525,9 @@ class EmergencyRepositoryImpl(
                 .distinctBy { it.id } // evitar duplicatas se o usuário for requester e helper
 
             val history = allDocs.mapNotNull { doc ->
-                val requesterId = doc.get<String>("requesterId") ?: ""
+                val requesterId = doc.getOrNull<String>("requesterId") ?: ""
                 val helperId = doc.get<String?>("helperId")
-                val status = doc.get<String>("status") ?: ""
+                val status = doc.getOrNull<String>("status") ?: ""
 
                 com.afilaxy.domain.model.EmergencyHistory(
                     id = doc.id,

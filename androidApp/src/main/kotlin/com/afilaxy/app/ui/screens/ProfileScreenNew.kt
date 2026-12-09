@@ -214,7 +214,7 @@ fun ProfileScreenNew(
                         }
                         if (!profile?.email.isNullOrBlank()) {
                             Text(
-                                text = profile?.email ?: "",
+                                text = profile.email.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.8f)
                             )

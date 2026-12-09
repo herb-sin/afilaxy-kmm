@@ -1,5 +1,6 @@
 package com.afilaxy.data.repository
 
+import com.afilaxy.data.firestore.getOrNull
 import com.afilaxy.domain.model.CheckInResponse
 import com.afilaxy.domain.model.CheckInType
 import com.afilaxy.domain.model.getCurrentTimeMillis
@@ -100,8 +101,8 @@ class CheckInRepositoryImpl(
                 CheckInResponse(
                     id = docId,
                     userId = userId,
-                    type = doc.get("type") ?: type.name,
-                    timestamp = doc.get<Long>("timestamp") ?: 0L,
+                    type = doc.getOrNull<String>("type") ?: type.name,
+                    timestamp = doc.getOrNull<Long>("timestamp") ?: 0L,
                     morningMoodGood = doc.get("morningMoodGood"),
                     morningEnergyGood = doc.get("morningEnergyGood"),
                     selfCareGood = doc.get("selfCareGood"),
@@ -135,8 +136,8 @@ class CheckInRepositoryImpl(
                     CheckInResponse(
                         id = doc.id,
                         userId = userId,
-                        type = doc.get("type") ?: "",
-                        timestamp = doc.get<Long>("timestamp") ?: 0L,
+                        type = doc.getOrNull<String>("type") ?: "",
+                        timestamp = doc.getOrNull<Long>("timestamp") ?: 0L,
                         morningMoodGood = doc.get("morningMoodGood"),
                         morningEnergyGood = doc.get("morningEnergyGood"),
                         selfCareGood = doc.get("selfCareGood"),
