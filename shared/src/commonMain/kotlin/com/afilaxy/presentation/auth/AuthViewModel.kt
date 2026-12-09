@@ -190,7 +190,7 @@ class AuthViewModel(
         }
         
         if (!Validator.isValidPassword(password)) {
-            _state.update { it.copy(error = "A senha deve ter no mínimo 8 caracteres, 1 letra maiúscula e 1 número") }
+            _state.update { it.copy(error = "Senha fraca. ${Validator.PASSWORD_RULE}.") }
             return
         }
         

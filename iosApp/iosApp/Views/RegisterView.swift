@@ -11,8 +11,10 @@ struct RegisterView: View {
     @State private var showEmailVerification = false
 
     private var passwordsMatch: Bool { password == confirmPassword }
+    // Mesma regra do AuthViewModel (Validator do shared)
+    private var passwordValid: Bool { Validator.shared.isValidPassword(password: password) }
     private var isFormValid: Bool {
-        !name.isBlank && !email.isBlank && password.count >= 6 && passwordsMatch
+        !name.isBlank && !email.isBlank && passwordValid && passwordsMatch
     }
 
     var body: some View {
@@ -22,8 +24,11 @@ struct RegisterView: View {
                 TextField("Nome completo", text: $name)
                 TextField("Email", text: $email)
                     .textInputAutocapitalization(.never).keyboardType(.emailAddress)
-                SecureField("Senha (mín. 6 caracteres)", text: $password)
+                SecureField("Senha", text: $password)
                 SecureField("Confirmar Senha", text: $confirmPassword)
+            } footer: {
+                Text(Validator.shared.PASSWORD_RULE)
+                    .foregroundColor(!password.isEmpty && !passwordValid ? .red : .secondary)
             }
             if !passwordsMatch && !confirmPassword.isEmpty {
                 Section { Text("As senhas não coincidem").foregroundColor(.red).font(.caption) }
