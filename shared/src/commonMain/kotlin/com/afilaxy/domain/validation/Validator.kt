@@ -9,6 +9,9 @@ object Validator {
     private const val MAX_INPUT_LENGTH = 1000
     private const val MAX_MESSAGE_LENGTH = 1000
 
+    /** Texto da regra de senha, igual ao que [isValidPassword] exige; usado nas duas plataformas. */
+    const val PASSWORD_RULE = "Mínimo de 8 caracteres, com 1 letra maiúscula, 1 número e 1 caractere especial (ex.: ! @ #)"
+
     fun isValidEmail(email: String): Boolean {
         if (email.isBlank()) return false
         val emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$".toRegex()

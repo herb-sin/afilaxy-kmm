@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.afilaxy.domain.validation.Validator
 import com.afilaxy.presentation.auth.AuthViewModel
 import org.koin.compose.koinInject
 
@@ -50,11 +51,12 @@ fun RegisterScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
     
-    // Validações locais
+    // Validações locais — a regra da senha é a mesma do AuthViewModel (Validator)
     val passwordsMatch = password == confirmPassword
+    val passwordValid = Validator.isValidPassword(password)
     val isFormValid = name.isNotBlank() && 
                       email.isNotBlank() && 
-                      password.length >= 6 && 
+                      passwordValid && 
                       passwordsMatch
     
     // Navega para tela de verificação de email quando registro for bem-sucedido
@@ -165,12 +167,8 @@ fun RegisterScreen(
                     imeAction = ImeAction.Next
                 ),
                 onKeyboardAction = { focusManager.moveFocus(FocusDirection.Down) },
-                supportingText = {
-                    if (password.isNotEmpty() && password.length < 6) {
-                        Text("A senha deve ter no mínimo 6 caracteres")
-                    }
-                },
-                isError = password.isNotEmpty() && password.length < 6,
+                supportingText = { Text(Validator.PASSWORD_RULE) },
+                isError = password.isNotEmpty() && !passwordValid,
                 enabled = !state.isLoading,
                 modifier = Modifier.fillMaxWidth()
             )
