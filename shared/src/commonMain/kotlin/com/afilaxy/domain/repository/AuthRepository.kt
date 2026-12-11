@@ -32,7 +32,10 @@ interface AuthRepository {
     fun observeSessionInvalidation(): Flow<Boolean>
     /** Autentica com um idToken do Google obtido pela plataforma (Android/iOS). */
     suspend fun loginWithGoogleCredential(idToken: String, accessToken: String?): Result<User>
-    /** Autentica com um identityToken da Apple obtido pela plataforma (Android/iOS). */
-    suspend fun loginWithAppleCredential(identityToken: String, nonce: String): Result<User>
+    /**
+     * Autentica com um identityToken da Apple obtido pela plataforma (Android/iOS).
+     * [fullName] é o nome que a Apple entrega só na primeira autorização; nos logins seguintes vem nulo.
+     */
+    suspend fun loginWithAppleCredential(identityToken: String, nonce: String, fullName: String? = null): Result<User>
 }
 

@@ -26,6 +26,9 @@ import kotlin.uuid.Uuid
  */
 private const val PREF_SESSION_ID = "session_id"
 
+/** Mesmo mínimo da regra de criação de users no firestore.rules. */
+private const val MIN_NAME_LENGTH = 2
+
 class AuthRepositoryImpl(
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
@@ -307,7 +310,8 @@ class AuthRepositoryImpl(
             try {
                 val updates = buildMap<String, Any?> {
                     put("uid", firebaseUser.uid)
-                    put("email", firebaseUser.email ?: "")
+                    // Sem e-mail, o campo fica de fora: "" seria recusado pela regra de criação
+                    firebaseUser.email?.takeIf { it.isNotBlank() }?.let { put("email", it) }
                     put("authProvider", "google")
                     put("updatedAt", getCurrentTimeMillis())
                     firebaseUser.displayName?.let { put("name", it) }
@@ -325,28 +329,46 @@ class AuthRepositoryImpl(
         }
     }
 
-    override suspend fun loginWithAppleCredential(identityToken: String, nonce: String): Result<User> {
+    override suspend fun loginWithAppleCredential(
+        identityToken: String,
+        nonce: String,
+        fullName: String?
+    ): Result<User> {
         return try {
             val credential = OAuthProvider.credential("apple.com", idToken = identityToken, rawNonce = nonce)
             val result = auth.signInWithCredential(credential)
             val firebaseUser = result.user
                 ?: return Result.failure(Exception("Usuário não encontrado após autenticação Apple"))
 
-            // Cria ou atualiza o documento do usuário no Firestore — falha silenciosa se App Check ainda não estiver pronto
+            // O Firebase não preenche o displayName no login com Apple, e a Apple só entrega o
+            // nome na primeira autorização: ele é guardado aqui, senão se perde de vez.
+            val existingName = firebaseUser.displayName?.takeIf { it.isNotBlank() }
+            val appleName = fullName?.trim()?.takeIf { it.length >= MIN_NAME_LENGTH }
+            if (existingName == null && appleName != null) {
+                try {
+                    firebaseUser.updateProfile(displayName = appleName)
+                } catch (e: Exception) {
+                    Logger.e("AuthRepository", "Falha ao gravar o nome da Apple no perfil: ${e.message}", e)
+                }
+            }
+            val name = existingName ?: appleName
+
+            // Cria ou atualiza o documento do usuário no Firestore — falha silenciosa se App Check ainda não estiver pronto.
+            // Sem nome (logins seguintes da Apple não trazem), o campo fica de fora e o usuário completa no Perfil.
             try {
                 val updates = buildMap<String, Any?> {
                     put("uid", firebaseUser.uid)
-                    put("email", firebaseUser.email ?: "")
+                    firebaseUser.email?.takeIf { it.isNotBlank() }?.let { put("email", it) }
                     put("authProvider", "apple")
                     put("updatedAt", getCurrentTimeMillis())
-                    firebaseUser.displayName?.let { put("name", it) }
+                    name?.let { put("name", it) }
                 }
                 firestore.collection("users").document(firebaseUser.uid).set(updates, merge = true)
             } catch (e: Exception) {
                 Logger.e("AuthRepository", "Firestore indisponível no login Apple, perfil será sincronizado depois: ${e.message}", e)
             }
 
-            Result.success(mapFirebaseUserLocal(firebaseUser, "apple"))
+            Result.success(mapFirebaseUserLocal(firebaseUser, "apple").copy(name = name))
         } catch (e: Exception) {
             Result.failure(e)
         }
