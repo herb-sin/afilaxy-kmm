@@ -44,9 +44,8 @@ fun EmergencyResponseScreen(
     LaunchedEffect(Unit) {
         FileLogger.log("INFO", "EmergencyResponseScreen", "opened emergencyId=$emergencyId")
         viewModel.fetchEmergencyExpiresAt(emergencyId)
-        // Inicia o observer de status em tempo real — crítico quando a tela abre via intent
-        // do EmergencyOverlayActivity, contexto em que o accept já ocorreu no repositório
-        // mas o ViewModel ainda não observa este emergencyId.
+        // Inicia o observer de status em tempo real — crítico quando a tela abre pela
+        // notificação (cold start) e o ViewModel ainda não observa este emergencyId.
         viewModel.observeEmergencyStatus(emergencyId)
         FileLogger.log("DEBUG", "EmergencyResponseScreen",
             "observeEmergencyStatus iniciado emergencyId=$emergencyId")
@@ -108,8 +107,8 @@ fun EmergencyResponseScreen(
 
     // Navegar para chat após aceitar
     // Path 1: accept disparado por esta tela via onAcceptEmergency() → hasActiveEmergency=true
-    // Path 2: accept disparado pelo EmergencyOverlayActivity diretamente no repositório
-    //         (bypassa o ViewModel) → hasActiveEmergency permanece false após preloadEmergencyId,
+    // Path 2: accept que não passou pelo ViewModel desta tela (ex.: cold start pela notificação)
+    //         → hasActiveEmergency permanece false após preloadEmergencyId,
     //         mas o Firestore emite status="matched" que é observado aqui.
     LaunchedEffect(state.hasActiveEmergency, state.emergencyId, state.isLoading, state.emergencyStatus) {
         FileLogger.log(

@@ -186,8 +186,24 @@ service cloud.firestore {
         && request.resource.data.senderId == request.auth.uid
         && (request.auth.uid == get(/databases/$(database)/documents/emergency_requests/$(emergencyId)).data.requesterId
             || request.auth.uid == get(/databases/$(database)/documents/emergency_requests/$(emergencyId)).data.helperId)
-        && isValidString(request.resource.data.message, 1, 1000);
+        && isValidString(request.resource.data.message, 1, 1000)
+        && (isTextMessage(request.resource.data)
+            || isLocationMessage(request.resource.data, emergencyId));
       allow update, delete: if false;
+    }
+
+    // Mensagem comum: não carrega coordenadas.
+    function isTextMessage(d) {
+      return !d.keys().hasAny(['type', 'latitude', 'longitude']);
+    }
+
+    // Localização compartilhada pelo próprio usuário no chat: só com a emergência ativa
+    // e com coordenadas válidas. O servidor apaga as coordenadas quando ela encerra.
+    function isLocationMessage(d, emergencyId) {
+      return d.get('type', '') == 'location'
+        && d.latitude is number && d.latitude >= -90 && d.latitude <= 90
+        && d.longitude is number && d.longitude >= -180 && d.longitude <= 180
+        && emergency(emergencyId).active == true;
     }
 
     // Leads collection (website interest forms)

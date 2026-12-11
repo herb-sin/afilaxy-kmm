@@ -13,6 +13,8 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.tasks.await
 
+private const val FRESH_LOCATION_MAX_AGE_MS = 2 * 60 * 1000L
+
 /**
  * Implementação Android do LocationRepository
  * Usa Google Play Services Location API
@@ -63,6 +65,34 @@ actual class LocationRepositoryImpl(
         }
     }
     
+    @SuppressLint("MissingPermission")
+    actual override suspend fun getFreshLocation(): Location? {
+        return try {
+            if (!hasLocationPermission()) return null
+
+            // O cache só serve se for recente: uma posição de horas atrás levaria o ajudante ao lugar errado.
+            val last = fusedLocationClient.lastLocation.await()
+            val fix = if (last != null && System.currentTimeMillis() - last.time <= FRESH_LOCATION_MAX_AGE_MS) {
+                last
+            } else {
+                fusedLocationClient.getCurrentLocation(
+                    Priority.PRIORITY_HIGH_ACCURACY,
+                    CancellationTokenSource().token
+                ).await()
+            } ?: return null
+
+            Location(
+                latitude = fix.latitude,
+                longitude = fix.longitude,
+                address = "",
+                timestamp = fix.time,
+                accuracy = fix.accuracy
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     actual override fun hasLocationPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
             context,

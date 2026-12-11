@@ -17,6 +17,8 @@ class FakeLocationRepository(
 
     override suspend fun getCurrentLocation(): Location? = currentLocation
 
+    override suspend fun getFreshLocation(): Location? = currentLocation
+
     override fun hasLocationPermission(): Boolean = hasPermission
 
     // Test helpers

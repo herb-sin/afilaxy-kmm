@@ -4,6 +4,7 @@ import * as assert from 'node:assert/strict';
 import {
     firstName,
     notificationBlockReason,
+    roundToRegion,
     selectNearbyHelpers,
     STALE_EMERGENCY_MARGIN_MS,
 } from '../src/emergencyRules';
@@ -55,4 +56,15 @@ test('selectNearbyHelpers: mantém só quem está no raio, sem repetir e sem o s
     );
     assert.deepEqual(result.map((h) => h.id), ['perto']);
     assert.ok(result[0].distance > 0.1 && result[0].distance < 0.12);
+});
+
+test('roundToRegion: duas casas decimais (~1 km) e null para valor inválido', () => {
+    assert.equal(roundToRegion(-9.66583), -9.67);
+    assert.equal(roundToRegion(-35.71204), -35.71);
+    assert.equal(roundToRegion(-23.5505), -23.55);
+    assert.equal(roundToRegion(roundToRegion(-9.66583)), -9.67);   // reaplicar não muda
+    assert.ok(Object.is(roundToRegion(-0.001), 0));                // sem -0
+    assert.equal(roundToRegion(null), null);
+    assert.equal(roundToRegion('-9.66'), null);
+    assert.equal(roundToRegion(Number.NaN), null);
 });

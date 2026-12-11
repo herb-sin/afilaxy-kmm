@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +36,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.view.WindowManager
 import com.afilaxy.app.R
 import com.afilaxy.domain.model.ChatMessage
@@ -66,6 +76,36 @@ fun ChatScreen(
     // Cartão SOS: tela cheia para ser mostrado a alguém próximo que
     // possa ligar ao SAMU 192 em nome do usuário em crise.
     var showSamuCard by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Erros do chat (ex.: localização indisponível) aparecem uma vez e somem
+    LaunchedEffect(state.error) {
+        state.error?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearError()
+        }
+    }
+
+    // Localização no chat: pede só a permissão de uso em primeiro plano, se ainda não houver
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        if (result.values.any { it }) viewModel.shareLocation()
+    }
+    fun onShareLocationClick() {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            viewModel.shareLocation()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
+        }
+    }
 
     val reviewedId = state.reviewedId
     val isRequester = state.isRequester
@@ -106,6 +146,7 @@ fun ChatScreen(
     }
     
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.chat_title)) },
@@ -177,7 +218,8 @@ fun ChatScreen(
                         ) { message ->
                             MessageBubble(
                                 message = message,
-                                currentUserId = state.currentUserId
+                                currentUserId = state.currentUserId,
+                                onOpenMap = { lat, lon -> openLocationInMaps(context, lat, lon) }
                             )
                         }
                     }
@@ -228,6 +270,23 @@ fun ChatScreen(
                         .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Compartilhar a localização atual, por decisão de quem está no chat
+                    IconButton(
+                        onClick = { onShareLocationClick() },
+                        enabled = !isResolved && !state.isSharingLocation
+                    ) {
+                        if (state.isSharingLocation) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(
+                                Icons.Filled.LocationOn,
+                                contentDescription = "Compartilhar minha localização",
+                                tint = if (!isResolved) MaterialTheme.colorScheme.primary
+                                       else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
                     OutlinedTextField(
                         value = messageText,
                         onValueChange = { if (!isResolved) messageText = it },
@@ -311,11 +370,28 @@ fun ChatScreen(
     }
 }
 
+/** Abre a localização no app de mapas; sem app que trate geo:, cai no Google Maps pelo navegador. */
+private fun openLocationInMaps(context: Context, latitude: Double, longitude: Double) {
+    val geo = Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude")
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, geo))
+    } catch (e: ActivityNotFoundException) {
+        FileLogger.log("WARN", "ChatScreen", "sem app para geo:, abrindo no navegador (${e.message})")
+        val web = Uri.parse("https://www.google.com/maps/search/?api=1&query=$latitude,$longitude")
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, web))
+        } catch (e2: ActivityNotFoundException) {
+            FileLogger.log("ERROR", "ChatScreen", "nenhum app abre o mapa: ${e2.message}")
+        }
+    }
+}
+
 // Mensagens de sistema são exibidas centralizadas — senderId == "system"
 @Composable
 private fun MessageBubble(
     message: ChatMessage,
-    currentUserId: String?
+    currentUserId: String?,
+    onOpenMap: (Double, Double) -> Unit = { _, _ -> }
 ) {
     val isSystem = message.senderId == "system"
     if (isSystem) {
@@ -373,6 +449,25 @@ private fun MessageBubble(
                     else
                         MaterialTheme.colorScheme.onSecondaryContainer
                 )
+                if (message.isLocation) {
+                    val lat = message.latitude
+                    val lon = message.longitude
+                    if (lat != null && lon != null) {
+                        TextButton(
+                            onClick = { onOpenMap(lat, lon) },
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+                        ) {
+                            Text("Abrir no mapa")
+                        }
+                    } else {
+                        // O servidor apaga as coordenadas quando a emergência encerra
+                        Text(
+                            text = "Disponível só durante a emergência",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }

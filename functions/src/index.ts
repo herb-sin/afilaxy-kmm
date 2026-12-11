@@ -8,13 +8,14 @@ import { createHmac } from 'node:crypto';
 import * as nodemailer from 'nodemailer';
 import { getFunctions } from 'firebase-admin/functions';
 // firebase-admin v14: firestore/messaging saíram do export raiz — import dos submódulos
-import { getFirestore, FieldValue, FieldPath } from 'firebase-admin/firestore';
+import { getFirestore, FieldValue, FieldPath, GeoPoint } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { getStorage } from 'firebase-admin/storage';
 import { getAuth } from 'firebase-admin/auth';
 import * as geofireCommon from 'geofire-common';
 import {
-    firstName, HELPER_RADIUS_KM, HelperCandidate, notificationBlockReason, selectNearbyHelpers,
+    firstName, HELPER_RADIUS_KM, HelperCandidate, notificationBlockReason, roundToRegion,
+    selectNearbyHelpers,
 } from './emergencyRules';
 
 // Inicializar Firebase Admin
@@ -919,8 +920,53 @@ export const onEmergencyFinalized = onDocumentUpdated(
 
         await batch.commit();
         console.log(`✅ onEmergencyFinalized: ${emergencyId} status=${status} region=${regionHash} week=${weekKey}`);
+
+        // Só depois das estatísticas (que usam o ponto exato para a região de ~40 km).
+        await coarsenEndedEmergencyLocation(emergencyId, after.latitude, after.longitude);
     }
 );
+
+/**
+ * Emergência encerrada: o ponto exato já não serve a ninguém, então
+ * - emergency_requests fica com a região (~1 km), que é o que o histórico e a pesquisa usam;
+ * - as localizações compartilhadas no chat perdem as coordenadas (o texto da mensagem fica).
+ * Falha aqui não pode desfazer o encerramento: só registra (sem coordenadas no log).
+ * scripts/round_ended_emergencies.py aplica o mesmo às emergências antigas.
+ */
+async function coarsenEndedEmergencyLocation(
+    emergencyId: string,
+    latitude: unknown,
+    longitude: unknown,
+): Promise<void> {
+    const db = getFirestore();
+    try {
+        const lat = roundToRegion(latitude);
+        const lon = roundToRegion(longitude);
+        if (lat !== null && lon !== null) {
+            await db.collection('emergency_requests').doc(emergencyId).update({
+                latitude: lat,
+                longitude: lon,
+                location: new GeoPoint(lat, lon),
+            });
+        }
+    } catch (error) {
+        console.error(`Erro ao arredondar a localização de ${emergencyId}:`, error);
+    }
+    try {
+        const shared = await db.collection('emergency_chats').doc(emergencyId)
+            .collection('messages').where('type', '==', 'location').get();
+        const CHUNK = 400;
+        for (let i = 0; i < shared.docs.length; i += CHUNK) {
+            const batch = db.batch();
+            for (const doc of shared.docs.slice(i, i + CHUNK)) {
+                batch.update(doc.ref, { latitude: FieldValue.delete(), longitude: FieldValue.delete() });
+            }
+            await batch.commit();
+        }
+    } catch (error) {
+        console.error(`Erro ao apagar localizações do chat de ${emergencyId}:`, error);
+    }
+}
 
 /**
  * Cron semanal — toda segunda-feira às 08:00 BRT.

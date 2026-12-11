@@ -359,11 +359,12 @@ class ViewModelProvider {
             let authRepo = try KoinHelperKt.getKoin().get(qualifier: nil, parameters: nil) as? AuthRepository
             let emergencyRepo = try KoinHelperKt.getKoin().get(qualifier: nil, parameters: nil) as? EmergencyRepository
             let reviewRepo = try KoinHelperKt.getKoin().get(qualifier: nil, parameters: nil) as? ReviewRepository
-            guard let cr = chatRepo, let ar = authRepo, let er = emergencyRepo, let rr = reviewRepo else {
+            let locationRepo = try KoinHelperKt.getKoin().get(qualifier: nil, parameters: nil) as? LocationRepository
+            guard let cr = chatRepo, let ar = authRepo, let er = emergencyRepo, let rr = reviewRepo, let lr = locationRepo else {
                 FileLogger.shared.write(level: "ERROR", tag: "ViewModelProvider", message: "getChatViewModel: cast repos falhou")
                 return nil
             }
-            return ChatViewModel(emergencyId: emergencyId, chatRepository: cr, authRepository: ar, emergencyRepository: er, reviewRepository: rr)
+            return ChatViewModel(emergencyId: emergencyId, chatRepository: cr, authRepository: ar, emergencyRepository: er, reviewRepository: rr, locationRepository: lr)
         } catch {
             FileLogger.shared.write(level: "ERROR", tag: "ViewModelProvider", message: "getChatViewModel: \(error.localizedDescription)")
             return nil

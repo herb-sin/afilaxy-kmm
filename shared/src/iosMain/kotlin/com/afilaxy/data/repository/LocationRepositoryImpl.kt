@@ -28,6 +28,10 @@ actual class LocationRepositoryImpl : LocationRepository {
         )
     }
 
+    // O IOSLocationBridge é atualizado continuamente pelo CLLocationManager do lado Swift,
+    // então a leitura atual já é recente. (O chat do iOS lê a localização direto no Swift.)
+    actual override suspend fun getFreshLocation(): Location? = getCurrentLocation()
+
     actual override fun hasLocationPermission(): Boolean {
         return IOSLocationBridge.hasPermission
     }
