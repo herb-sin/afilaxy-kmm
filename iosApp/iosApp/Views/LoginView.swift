@@ -161,8 +161,8 @@ struct LoginView: View {
             }
         }
         .onAppear {
-            appleCoordinator.onSuccess = { identityToken, nonce in
-                container.auth.vm?.onAppleSignInResult(identityToken: identityToken, nonce: nonce)
+            appleCoordinator.onSuccess = { identityToken, nonce, fullName in
+                container.auth.vm?.onAppleSignInResult(identityToken: identityToken, nonce: nonce, fullName: fullName)
             }
             appleCoordinator.onError = { message in
                 container.auth.vm?.updateError(message: message)
@@ -271,7 +271,8 @@ struct LoginView: View {
 
 class AppleSignInCoordinator: NSObject, ObservableObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     var currentNonce: String?
-    var onSuccess: ((String, String) -> Void)?
+    /// identityToken, nonce e o nome (a Apple só entrega o nome na primeira autorização).
+    var onSuccess: ((String, String, String?) -> Void)?
     var onError: ((String) -> Void)?
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
@@ -289,8 +290,13 @@ class AppleSignInCoordinator: NSObject, ObservableObject, ASAuthorizationControl
             onError?("Não foi possível obter credenciais da Apple. Tente novamente.")
             return
         }
+        let nameParts = [appleIDCredential.fullName?.givenName, appleIDCredential.fullName?.familyName]
+        let fullName = nameParts
+            .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
         FileLogger.shared.write(level: "INFO", tag: "AppleSignIn", message: "Credenciais Apple obtidas, chamando onAppleSignInResult")
-        onSuccess?(identityToken, nonce)
+        onSuccess?(identityToken, nonce, fullName.isEmpty ? nil : fullName)
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {

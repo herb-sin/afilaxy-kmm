@@ -134,4 +134,22 @@ class LoginViewModelTest {
         
         assertNull(viewModel.state.value.error)
     }
+
+    @Test
+    fun `onAppleSignInResult should pass the Apple name to the repository`() = runTest(testDispatcher) {
+        viewModel.onAppleSignInResult("token", "nonce", "Maria Souza")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Maria Souza", authRepository.lastAppleFullName)
+        assertTrue(viewModel.state.value.isLoggedIn)
+    }
+
+    @Test
+    fun `onAppleSignInResult without name should still log in`() = runTest(testDispatcher) {
+        viewModel.onAppleSignInResult("token", "nonce")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(authRepository.lastAppleFullName)
+        assertTrue(viewModel.state.value.isLoggedIn)
+    }
 }

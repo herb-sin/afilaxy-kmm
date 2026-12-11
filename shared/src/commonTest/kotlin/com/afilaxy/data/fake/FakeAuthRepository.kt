@@ -112,7 +112,11 @@ class FakeAuthRepository(
         }
     }
 
-    override suspend fun loginWithAppleCredential(identityToken: String, nonce: String): Result<User> {
+    /** Último nome repassado pela tela de login com Apple. */
+    var lastAppleFullName: String? = null
+
+    override suspend fun loginWithAppleCredential(identityToken: String, nonce: String, fullName: String?): Result<User> {
+        lastAppleFullName = fullName
         return if (shouldSucceed) {
             val user = User(uid = "test-uid", email = "apple@test.com", name = "Apple User",
                 fcmToken = null, isHelper = false, authProvider = "apple")

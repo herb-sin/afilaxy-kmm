@@ -29,9 +29,11 @@ service cloud.firestore {
     // Users collection
     match /users/{userId} {
       allow read: if isOwner(userId);
+      // Nome e e-mail podem faltar na criação (o login com Apple só traz o nome na primeira
+      // autorização e o e-mail pode não vir); quando vêm, precisam ser válidos.
       allow create: if isOwner(userId)
-        && isValidString(request.resource.data.name, 2, 100)
-        && isValidString(request.resource.data.email, 5, 100)
+        && (!('name' in request.resource.data) || isValidString(request.resource.data.name, 2, 100))
+        && (!('email' in request.resource.data) || isValidString(request.resource.data.email, 5, 100))
         // Papéis só via Admin SDK — os apps nunca gravam estes campos
         && !('role' in request.resource.data)
         // Marca de conta de teste: só o Admin SDK grava (scripts/mark_test_account.py)

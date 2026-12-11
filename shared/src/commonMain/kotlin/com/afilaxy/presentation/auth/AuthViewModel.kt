@@ -133,10 +133,10 @@ class AuthViewModel(
         }
     }
 
-    fun onAppleSignInResult(identityToken: String, nonce: String) {
+    fun onAppleSignInResult(identityToken: String, nonce: String, fullName: String? = null) {
         viewModelScope.coroutineScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
-            authRepository.loginWithAppleCredential(identityToken, nonce)
+            authRepository.loginWithAppleCredential(identityToken, nonce, fullName)
                 .onSuccess { user ->
                     authRepository.createSession()
                     _state.update { it.copy(user = user, isAuthenticated = true, isLoading = false) }
