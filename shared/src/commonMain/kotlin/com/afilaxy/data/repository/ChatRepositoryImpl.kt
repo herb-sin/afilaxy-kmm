@@ -1,5 +1,6 @@
 package com.afilaxy.data.repository
 
+import com.afilaxy.data.firestore.getOrNull
 import com.afilaxy.domain.model.ChatMessage
 import com.afilaxy.domain.repository.ChatRepository
 import dev.gitlive.firebase.firestore.FieldValue
@@ -14,17 +15,23 @@ class ChatRepositoryImpl(
     
     override suspend fun sendMessage(message: ChatMessage): Result<Unit> {
         return try {
-            val messageData = mapOf(
-                "id" to message.id,
-                "emergencyId" to message.emergencyId,
-                "senderId" to message.senderId,
-                "senderName" to message.senderName,
-                "message" to message.message,
+            val messageData = buildMap<String, Any> {
+                put("id", message.id)
+                put("emergencyId", message.emergencyId)
+                put("senderId", message.senderId)
+                put("senderName", message.senderName)
+                put("message", message.message)
                 // Server timestamp — set by Firestore servers, immune to device clock skew
                 // between iOS and Android devices. Eliminates cross-platform message ordering issues.
-                "timestamp" to FieldValue.serverTimestamp,
-                "isFromHelper" to message.isFromHelper
-            )
+                put("timestamp", FieldValue.serverTimestamp)
+                put("isFromHelper", message.isFromHelper)
+                // Localização: só nas mensagens desse tipo (a regra recusa coordenadas sem o tipo)
+                if (message.isLocation) {
+                    put("type", ChatMessage.TYPE_LOCATION)
+                    message.latitude?.let { put("latitude", it) }
+                    message.longitude?.let { put("longitude", it) }
+                }
+            }
             
             firestore
                 .collection("emergency_chats")
@@ -71,7 +78,11 @@ class ChatRepositoryImpl(
                             senderName = doc.get("senderName") as? String ?: "",
                             message = doc.get("message") as? String ?: "",
                             timestamp = ts,
-                            isFromHelper = (doc.get("isFromHelper") as? Boolean) ?: false
+                            isFromHelper = (doc.get("isFromHelper") as? Boolean) ?: false,
+                            type = doc.getOrNull<String>("type"),
+                            // Apagadas pelo servidor quando a emergência encerra
+                            latitude = doc.getOrNull<Double>("latitude"),
+                            longitude = doc.getOrNull<Double>("longitude")
                         )
                     } catch (e: Exception) {
                         com.afilaxy.util.Logger.e("ChatRepository", "failed to parse doc=${doc.id}: ${e.message}")

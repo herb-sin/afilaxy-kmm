@@ -5,7 +5,9 @@ import com.afilaxy.domain.model.getCurrentTimeMillis
 import com.afilaxy.domain.repository.AuthRepository
 import com.afilaxy.domain.repository.ChatRepository
 import com.afilaxy.domain.repository.EmergencyRepository
+import com.afilaxy.domain.repository.LocationRepository
 import com.afilaxy.domain.repository.ReviewRepository
+import com.afilaxy.util.Logger
 import com.rickclephas.kmp.observableviewmodel.ViewModel
 import com.rickclephas.kmp.observableviewmodel.coroutineScope
 import kotlinx.coroutines.delay
@@ -25,7 +27,8 @@ class ChatViewModel(
     private val chatRepository: ChatRepository,
     private val authRepository: AuthRepository,
     private val emergencyRepository: EmergencyRepository,
-    private val reviewRepository: ReviewRepository
+    private val reviewRepository: ReviewRepository,
+    private val locationRepository: LocationRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ChatState(
@@ -137,6 +140,62 @@ class ChatViewModel(
                 .onFailure { exception ->
                     _state.update {
                         it.copy(isLoading = false, error = exception.message ?: "Erro ao enviar mensagem")
+                    }
+                }
+        }
+    }
+
+    /**
+     * Envia a localização atual como mensagem, por decisão de quem está no chat.
+     * O ajudante abre no mapa; o servidor apaga as coordenadas quando a emergência encerra.
+     */
+    @OptIn(ExperimentalUuidApi::class)
+    fun shareLocation() {
+        if (_state.value.isSharingLocation || _state.value.isResolvedByOther) return
+
+        viewModelScope.coroutineScope.launch {
+            _state.update { it.copy(isSharingLocation = true, error = null) }
+
+            val currentUser = authRepository.getCurrentUser()
+            if (currentUser == null) {
+                _state.update { it.copy(isSharingLocation = false, error = "Usuário não autenticado") }
+                return@launch
+            }
+
+            val location = locationRepository.getFreshLocation()
+            if (location == null) {
+                _state.update {
+                    it.copy(
+                        isSharingLocation = false,
+                        error = "Não foi possível obter sua localização. Confira se ela está ligada e permitida para o Afilaxy."
+                    )
+                }
+                return@launch
+            }
+
+            val chatMessage = ChatMessage(
+                id = Uuid.random().toString(),
+                emergencyId = emergencyId,
+                senderId = currentUser.uid,
+                senderName = currentUser.name ?: "Usuário",
+                message = ChatMessage.LOCATION_MESSAGE_TEXT,
+                timestamp = getCurrentTimeMillis(),
+                isFromHelper = !_state.value.isRequester,
+                type = ChatMessage.TYPE_LOCATION,
+                latitude = location.latitude,
+                longitude = location.longitude
+            )
+
+            chatRepository.sendMessage(chatMessage)
+                .onSuccess { _state.update { it.copy(isSharingLocation = false) } }
+                .onFailure { exception ->
+                    // Recusa típica: a emergência acabou de encerrar (a regra só aceita com ela ativa)
+                    Logger.w("ChatViewModel", "Localização não enviada: ${exception.message}")
+                    _state.update {
+                        it.copy(
+                            isSharingLocation = false,
+                            error = "Não foi possível enviar a localização. Se a emergência ainda estiver ativa, tente de novo."
+                        )
                     }
                 }
         }

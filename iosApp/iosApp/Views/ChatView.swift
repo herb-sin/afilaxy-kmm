@@ -1,12 +1,36 @@
 import SwiftUI
 import FirebaseFirestore
 import FirebaseAuth
+import CoreLocation
 import shared
+
+/// Mensagem do chat como a tela usa. Localização: `isLocation` com coordenadas só enquanto a
+/// emergência está ativa (o servidor apaga ao encerrar).
+private struct ChatLine {
+    let id: String
+    let senderId: String
+    let senderName: String
+    let text: String
+    let timestamp: Date
+    var isLocation = false
+    var latitude: Double?
+    var longitude: Double?
+}
+
+/// Mesmo formato gravado pelo shared (ChatMessage.TYPE_LOCATION / LOCATION_MESSAGE_TEXT).
+private enum ChatLocation {
+    static let type = "location"
+    static let text = "📍 Localização compartilhada"
+    /// Leitura mais antiga que isso levaria o ajudante ao lugar errado.
+    static let maxAge: TimeInterval = 120
+}
 
 struct ChatView: View {
     let emergencyId: String
     @EnvironmentObject var container: AppContainer
-    @State private var messages: [(id: String, senderId: String, senderName: String, text: String, timestamp: Date)] = []
+    @State private var messages: [ChatLine] = []
+    @State private var isSharingLocation = false
+    @State private var locationError: String?
     @State private var messageText = ""
     @State private var listener: ListenerRegistration? = nil
     @State private var statusListener: ListenerRegistration? = nil
@@ -50,7 +74,8 @@ struct ChatView: View {
                                 MessageBubble(
                                     text: msg.text,
                                     senderName: msg.senderName,
-                                    isCurrentUser: msg.senderId == currentUserId
+                                    isCurrentUser: msg.senderId == currentUserId,
+                                    location: msg.isLocation ? LocationLink(latitude: msg.latitude, longitude: msg.longitude) : nil
                                 )
                                 .id(msg.id)
                             }
@@ -85,6 +110,7 @@ struct ChatView: View {
             Divider()
 
             HStack(spacing: 8) {
+                shareLocationButton
                 TextField(isResolved ? "Emergência encerrada" : "Digite uma mensagem...", text: $messageText)
                     .textFieldStyle(.roundedBorder)
                     .disabled(isResolved)
@@ -130,6 +156,9 @@ struct ChatView: View {
                 }
             }
         }
+        .alert("Localização", isPresented: Binding(get: { locationError != nil }, set: { if !$0 { locationError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(locationError ?? "") }
         .alert("Encerrar Emergência", isPresented: $showResolveDialog) {
             Button("Resolver", role: .destructive) { resolveEmergency() }
             Button("Continuar no Chat", role: .cancel) {}
@@ -250,12 +279,15 @@ struct ChatView: View {
                         } else {
                             ts = Date()
                         }
-                        return (
+                        return ChatLine(
                             id: doc.documentID,
                             senderId: senderId,
                             senderName: senderName,
                             text: text,
-                            timestamp: ts
+                            timestamp: ts,
+                            isLocation: (d["type"] as? String) == ChatLocation.type,
+                            latitude: (d["latitude"] as? NSNumber)?.doubleValue,
+                            longitude: (d["longitude"] as? NSNumber)?.doubleValue
                         )
                     }.sorted { $0.timestamp < $1.timestamp }
                 }
@@ -302,6 +334,67 @@ struct ChatView: View {
                 "timestamp": FieldValue.serverTimestamp(),
                 "isFromHelper": !isRequester
             ])
+    }
+}
+
+// MARK: - Localização no chat
+
+extension ChatView {
+
+    private var shareLocationButton: some View {
+        Button {
+            shareLocation()
+        } label: {
+            if isSharingLocation {
+                ProgressView()
+            } else {
+                Image(systemName: "location.fill")
+            }
+        }
+        .accessibilityLabel("Compartilhar minha localização")
+        .disabled(isResolved || isSharingLocation)
+    }
+
+    /// Envia a localização atual como mensagem, por decisão de quem está no chat.
+    private func shareLocation() {
+        guard !isSharingLocation, !isResolved, let uid = currentUserId else { return }
+        isSharingLocation = true
+        Task {
+            let location = await LocationManager.shared.fetchCurrentLocation()
+            await MainActor.run {
+                isSharingLocation = false
+                guard let location,
+                      Date().timeIntervalSince(location.timestamp) <= ChatLocation.maxAge else {
+                    locationError = "Não foi possível obter sua localização agora. Confira se ela está ligada e permitida para o Afilaxy e tente de novo."
+                    return
+                }
+                let name = Auth.auth().currentUser?.displayName ?? Auth.auth().currentUser?.email ?? "Usuário"
+                let msgId = UUID().uuidString
+                Firestore.firestore()
+                    .collection("emergency_chats")
+                    .document(emergencyId)
+                    .collection("messages")
+                    .document(msgId)
+                    .setData([
+                        "id": msgId,
+                        "emergencyId": emergencyId,
+                        "senderId": uid,
+                        "senderName": name,
+                        "message": ChatLocation.text,
+                        "timestamp": FieldValue.serverTimestamp(),
+                        "isFromHelper": !isRequester,
+                        "type": ChatLocation.type,
+                        "latitude": location.coordinate.latitude,
+                        "longitude": location.coordinate.longitude
+                    ]) { error in
+                        if error != nil {
+                            DispatchQueue.main.async {
+                                locationError = "Não foi possível enviar a localização. Tente de novo."
+                            }
+                        }
+                    }
+            }
+        }
     }
 }
 
@@ -399,10 +492,29 @@ struct RatingSheetView: View {
 }
 
 
+/// Coordenadas de uma mensagem de localização; nil quando o servidor já as apagou.
+private struct LocationLink {
+    let latitude: Double?
+    let longitude: Double?
+
+    /// Abre no app Mapas da Apple (com o Google Maps instalado, o usuário pode escolher).
+    var mapsURL: URL? {
+        guard let latitude, let longitude else { return nil }
+        var components = URLComponents(string: "https://maps.apple.com/")
+        let point = String(format: "%.6f,%.6f", latitude, longitude)
+        components?.queryItems = [
+            URLQueryItem(name: "ll", value: point),
+            URLQueryItem(name: "q", value: "Localização compartilhada")
+        ]
+        return components?.url
+    }
+}
+
 private struct MessageBubble: View {
     let text: String
     let senderName: String
     let isCurrentUser: Bool
+    var location: LocationLink?
 
     var body: some View {
         HStack {
@@ -411,10 +523,23 @@ private struct MessageBubble: View {
                 Text(senderName)
                     .font(.caption2)
                     .foregroundColor(.secondary)
-                Text(text)
-                    .padding(10)
-                    .background(isCurrentUser ? Color.blue.opacity(0.2) : Color.gray.opacity(0.2))
-                    .cornerRadius(12)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(text)
+                    if let location {
+                        if let url = location.mapsURL {
+                            Link("Abrir no mapa", destination: url)
+                                .font(.subheadline.bold())
+                        } else {
+                            // O servidor apaga as coordenadas quando a emergência encerra
+                            Text("Disponível só durante a emergência")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                .padding(10)
+                .background(isCurrentUser ? Color.blue.opacity(0.2) : Color.gray.opacity(0.2))
+                .cornerRadius(12)
             }
             if !isCurrentUser { Spacer() }
         }

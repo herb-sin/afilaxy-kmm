@@ -58,7 +58,7 @@ fun sharedModule(): Module = module {
     // ViewModels
     single { AuthViewModel(get()) }
     factory { LoginViewModel(get()) }
-    factory { (emergencyId: String) -> ChatViewModel(emergencyId, get(), get(), get(), get()) }
+    factory { (emergencyId: String) -> ChatViewModel(emergencyId, get(), get(), get(), get(), get()) }
     single { EmergencyViewModel(get(), get(), get()) }
     factory { ProfileViewModel(get(), get()) }
     factory { HistoryViewModel(get(), get()) }

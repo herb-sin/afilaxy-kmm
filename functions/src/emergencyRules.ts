@@ -10,6 +10,18 @@ export const STALE_EMERGENCY_MARGIN_MS = 10 * 60_000;
 // 250 m — ajudante a pé chega em ~3 minutos.
 export const HELPER_RADIUS_KM = 0.25;
 
+// Duas casas decimais ≈ 1,1 km de latitude: o bairro, não o endereço. Ao encerrar a
+// emergência o ponto exato já não ajuda ninguém, então fica só a região.
+export const REGION_DECIMALS = 2;
+
+// Coordenada arredondada à região, ou null se o valor não for um número válido.
+export function roundToRegion(value: unknown): number | null {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+    const factor = 10 ** REGION_DECIMALS;
+    const rounded = Math.round(value * factor) / factor;
+    return rounded === 0 ? 0 : rounded; // evita -0
+}
+
 // Primeiro nome, sem espaços extras e com tamanho limitado (o nome vem do cliente).
 export function firstName(name: unknown, fallback: string): string {
     const first = typeof name === 'string' ? name.trim().split(/\s+/)[0] : '';

@@ -16,5 +16,7 @@ data class ChatState(
     val currentUserId: String? = null,
     val reviewedId: String? = null,
     val isRequester: Boolean = false,
-    val isResolvedByOther: Boolean = false
+    val isResolvedByOther: Boolean = false,
+    /** Buscando a localização para compartilhar no chat. */
+    val isSharingLocation: Boolean = false
 )

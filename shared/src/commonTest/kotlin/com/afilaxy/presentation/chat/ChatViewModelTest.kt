@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.afilaxy.data.fake.FakeAuthRepository
 import com.afilaxy.data.fake.FakeChatRepository
 import com.afilaxy.data.fake.FakeEmergencyRepository
+import com.afilaxy.data.fake.FakeLocationRepository
 import com.afilaxy.data.fake.FakeReviewRepository
 import com.afilaxy.domain.model.ChatMessage
 import com.afilaxy.domain.model.User
@@ -29,6 +30,7 @@ class ChatViewModelTest {
     
     private lateinit var emergencyRepository: FakeEmergencyRepository
     private lateinit var reviewRepository: FakeReviewRepository
+    private lateinit var locationRepository: FakeLocationRepository
     private val testEmergencyId = "test-emergency-123"
     private val testUser = User(
         uid = "test-user-id",
@@ -45,12 +47,14 @@ class ChatViewModelTest {
         authRepository = FakeAuthRepository(currentUser = testUser)
         emergencyRepository = FakeEmergencyRepository()
         reviewRepository = FakeReviewRepository()
+        locationRepository = FakeLocationRepository()
         viewModel = ChatViewModel(
             emergencyId = testEmergencyId,
             chatRepository = chatRepository,
             authRepository = authRepository,
             emergencyRepository = emergencyRepository,
-            reviewRepository = reviewRepository
+            reviewRepository = reviewRepository,
+            locationRepository = locationRepository
         )
     }
     
@@ -102,7 +106,8 @@ class ChatViewModelTest {
             chatRepository = chatRepository,
             authRepository = authRepository,
             emergencyRepository = emergencyRepository,
-            reviewRepository = reviewRepository
+            reviewRepository = reviewRepository,
+            locationRepository = locationRepository
         )
         
         newViewModel.sendMessage("Test message")
@@ -172,5 +177,43 @@ class ChatViewModelTest {
             assertEquals("Message 1", state.messages[0].message)
             assertEquals("Message 2", state.messages[1].message)
         }
+    }
+
+    @Test
+    fun `shareLocation sends a location message with the current coordinates`() = runTest(testDispatcher) {
+        viewModel.shareLocation()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val sent = viewModel.state.value.messages.single()
+        assertTrue(sent.isLocation)
+        assertTrue(sent.hasCoordinates)
+        assertEquals(-23.5505, sent.latitude)
+        assertEquals(-46.6333, sent.longitude)
+        assertEquals(ChatMessage.LOCATION_MESSAGE_TEXT, sent.message)
+        assertEquals(false, viewModel.state.value.isSharingLocation)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `shareLocation without location shows an error and sends nothing`() = runTest(testDispatcher) {
+        locationRepository.setCurrentLocation(null)
+
+        viewModel.shareLocation()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.messages.isEmpty())
+        assertNotNull(viewModel.state.value.error)
+        assertEquals(false, viewModel.state.value.isSharingLocation)
+    }
+
+    @Test
+    fun `text messages carry no location fields`() = runTest(testDispatcher) {
+        viewModel.sendMessage("Estou perto do mercado")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val sent = viewModel.state.value.messages.single()
+        assertEquals(false, sent.isLocation)
+        assertNull(sent.latitude)
+        assertNull(sent.longitude)
     }
 }

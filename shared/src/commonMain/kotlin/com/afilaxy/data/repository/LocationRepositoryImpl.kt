@@ -9,5 +9,6 @@ import com.afilaxy.domain.repository.LocationRepository
  */
 expect class LocationRepositoryImpl : LocationRepository {
     override suspend fun getCurrentLocation(): Location?
+    override suspend fun getFreshLocation(): Location?
     override fun hasLocationPermission(): Boolean
 }
