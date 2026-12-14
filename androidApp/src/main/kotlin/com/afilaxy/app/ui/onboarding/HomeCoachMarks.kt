@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +31,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -55,9 +57,12 @@ data class CoachMarkTarget(
  * as posições dos cards), mas o estado é o mesmo: só os alvos são atualizados. Se o estado
  * fosse recriado a cada mudança, um tour iniciado logo após o primeiro login seria perdido.
  */
-class HomeCoachMarkState(targets: List<CoachMarkTarget>) {
-    var targets by mutableStateOf(targets)
+class HomeCoachMarkState(val listState: LazyListState) {
+    var targets by mutableStateOf(emptyList<CoachMarkTarget>())
         private set
+
+    /** Posição do LazyColumn da Home na tela. Não muda com a rolagem. */
+    var listBoundsInRoot by mutableStateOf<Rect?>(null)
 
     var currentStep by mutableStateOf(0)
         private set
@@ -95,33 +100,31 @@ class HomeCoachMarkState(targets: List<CoachMarkTarget>) {
 }
 
 @Composable
-fun rememberHomeCoachMarkState(targets: List<CoachMarkTarget>): HomeCoachMarkState {
-    val state = remember { HomeCoachMarkState(targets) }
-    // Mesmo padrão do rememberUpdatedState: atualiza o estado lembrado durante a composição
-    state.updateTargets(targets)
-    return state
+fun rememberHomeCoachMarkState(): HomeCoachMarkState {
+    val listState = rememberLazyListState()
+    return remember(listState) { HomeCoachMarkState(listState) }
 }
 
 /**
  * Overlay de "spotlight": escurece a tela inteira e recorta um retângulo arredondado
  * transparente sobre o alvo atual, com um balão de texto e navegação (Pular / Próximo/Entendi).
  *
- * A posição do alvo é lida diretamente de [listState].layoutInfo a cada frame, em vez de
+ * A posição do alvo é lida diretamente de listState.layoutInfo a cada frame, em vez de
  * depender de um callback (onGloballyPositioned) disparado durante a animação de scroll.
  * Isso elimina uma classe de bug onde o recorte usava uma posição intermediária/desatualizada
  * do scroll e aparecia deslocado (acima ou abaixo) do card real: layoutInfo é sempre a fonte
  * da verdade corrente do LazyColumn, então o recorte acompanha o scroll em tempo real e já
  * nasce correto assim que a rolagem assenta — sem depender de qual frame um callback disparou por último.
  *
- * [listBoundsInRoot] é a posição do próprio LazyColumn na tela (capturada uma única vez, não
- * muda com o scroll). [contentPaddingHorizontal] deve bater com o contentPadding horizontal
- * passado ao LazyColumn, para o recorte não incluir essa margem.
+ * Deve ser desenhado por cima do Scaffold (parâmetro overlay de AfilaxyAppScaffoldSimple), e não
+ * dentro da Home: de lá o véu não alcançava a barra de status nem a barra de abas.
+ *
+ * [contentPaddingHorizontal] deve bater com o contentPadding horizontal passado ao LazyColumn,
+ * para o recorte não incluir essa margem.
  */
 @Composable
 fun HomeCoachMarkOverlay(
     state: HomeCoachMarkState,
-    listState: LazyListState,
-    listBoundsInRoot: Rect?,
     contentPaddingHorizontal: Dp = 16.dp
 ) {
     AnimatedVisibility(
@@ -130,7 +133,8 @@ fun HomeCoachMarkOverlay(
         exit = fadeOut()
     ) {
         val density = LocalDensity.current
-        val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+        // Área do próprio véu: converte as posições da raiz e mede o espaço em volta do alvo
+        var veilBounds by remember { mutableStateOf<Rect?>(null) }
         val paddingPx = with(density) { 10.dp.toPx() }
         val cornerRadiusPx = with(density) { 16.dp.toPx() }
         val horizontalPaddingPx = with(density) { contentPaddingHorizontal.toPx() }
@@ -139,22 +143,28 @@ fun HomeCoachMarkOverlay(
         // Posição real do item-alvo, lida ao vivo do layout do LazyColumn — nunca uma
         // captura antiga de um frame de animação. Null enquanto o item não está
         // (ainda) composto/visível, ex.: durante o trecho inicial do scroll até ele.
-        val target: Rect? = if (listBoundsInRoot != null && step != null) {
-            listState.layoutInfo.visibleItemsInfo
+        val listBounds = state.listBoundsInRoot
+        val veil = veilBounds
+        val target: Rect? = if (listBounds != null && veil != null && step != null) {
+            val layoutInfo = state.listState.layoutInfo
+            layoutInfo.visibleItemsInfo
                 .find { it.index == step.lazyListIndex }
                 ?.let { info ->
+                    // offset conta a partir do fim do contentPadding superior
+                    val top = listBounds.top + layoutInfo.beforeContentPadding + info.offset
                     Rect(
-                        left = listBoundsInRoot.left + horizontalPaddingPx,
-                        top = listBoundsInRoot.top + info.offset,
-                        right = listBoundsInRoot.right - horizontalPaddingPx,
-                        bottom = listBoundsInRoot.top + info.offset + info.size
-                    )
+                        left = listBounds.left + horizontalPaddingPx,
+                        top = top,
+                        right = listBounds.right - horizontalPaddingPx,
+                        bottom = top + info.size
+                    ).translate(-veil.topLeft)
                 }
         } else null
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { veilBounds = it.boundsInRoot() }
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
@@ -177,13 +187,13 @@ fun HomeCoachMarkOverlay(
                 }
             }
 
-            if (target != null && step != null) {
-                val bubbleBelowTarget = target.bottom < screenHeightPx * 0.62f
+            if (target != null && step != null && veil != null) {
+                val bubbleBelowTarget = veil.height - target.bottom >= target.top
                 val topPaddingDp = if (bubbleBelowTarget) {
                     with(density) { (target.bottom + paddingPx + 12.dp.toPx()).toDp() }
                 } else 0.dp
                 val bottomPaddingDp = if (!bubbleBelowTarget) {
-                    with(density) { (screenHeightPx - target.top + paddingPx + 12.dp.toPx()).toDp() }
+                    with(density) { (veil.height - target.top + paddingPx + 12.dp.toPx()).toDp() }
                 } else 0.dp
 
                 Column(

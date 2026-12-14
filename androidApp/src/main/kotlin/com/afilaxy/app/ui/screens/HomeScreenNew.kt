@@ -13,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -43,13 +42,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.afilaxy.app.ui.components.RequestLocationPermission
 import com.afilaxy.app.ui.components.PostCrisisCard
 import com.afilaxy.app.ui.components.RiskWidget
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.afilaxy.app.ui.onboarding.CoachMarkTarget
-import com.afilaxy.app.ui.onboarding.HomeCoachMarkOverlay
+import com.afilaxy.app.ui.onboarding.HomeCoachMarkState
 import com.afilaxy.app.ui.onboarding.PostLoginTour
-import com.afilaxy.app.ui.onboarding.rememberHomeCoachMarkState
 import com.afilaxy.domain.model.CheckInType
 import com.afilaxy.domain.repository.AuthRepository
 import com.afilaxy.domain.repository.CheckInRepository
@@ -69,6 +66,8 @@ fun HomeScreenNew(
     // Stats elevadas ao NavGraph — listener único por sessão
     weeklyCount: Int = -1,
     totalEmergencies: Int = -1,
+    // Tour de boas-vindas: o véu é desenhado por cima do Scaffold, no NavGraph
+    coachState: HomeCoachMarkState,
     onNavigateToEmergency: () -> Unit,
     onNavigateToCheckIn: ((type: String) -> Unit)? = null,
     onNavigateToAutocuidado: () -> Unit = {},
@@ -233,7 +232,8 @@ fun HomeScreenNew(
     val emergencyItemIndex = nextItemIndex.also { nextItemIndex++ }
     val helperItemIndex = nextItemIndex.also { nextItemIndex++ }
 
-    val coachState = rememberHomeCoachMarkState(
+    // Atualiza durante a composição, para os alvos já existirem quando o tour começar
+    coachState.updateTargets(
         listOfNotNull(
             CoachMarkTarget(
                 lazyListIndex = emergencyItemIndex,
@@ -257,8 +257,6 @@ fun HomeScreenNew(
             ),
         )
     )
-    val coachListState = rememberLazyListState()
-    var coachListBounds by remember { mutableStateOf<Rect?>(null) }
 
     // Dispara sempre que o usuário acabou de concluir login/cadastro nesta sessão
     // (PostLoginTour.pending não é persistido — ver documentação da classe).
@@ -273,13 +271,13 @@ fun HomeScreenNew(
     val coachTargetIndex = coachState.targets.getOrNull(coachState.currentStep)?.lazyListIndex
     LaunchedEffect(coachState.isActive, coachTargetIndex) {
         if (coachState.isActive && coachTargetIndex != null) {
-            coachListState.animateScrollToItem(coachTargetIndex)
+            coachState.listState.animateScrollToItem(coachTargetIndex)
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
-        state = coachListState,
+        state = coachState.listState,
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
@@ -287,7 +285,7 @@ fun HomeScreenNew(
             // vez e combinada com layoutInfo (offset por item) pelo HomeCoachMarkOverlay para
             // localizar o alvo em tempo real, sem depender de um callback preso a um frame
             // específico da animação de scroll (ver documentação em HomeCoachMarks.kt).
-            .onGloballyPositioned { coachListBounds = it.boundsInRoot() },
+            .onGloballyPositioned { coachState.listBoundsInRoot = it.boundsInRoot() },
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -430,13 +428,6 @@ fun HomeScreenNew(
             modifier = Modifier.size(20.dp)
         )
     }
-
-    // Tour de boas-vindas — sempre por cima de tudo nesta tela.
-    HomeCoachMarkOverlay(
-        state = coachState,
-        listState = coachListState,
-        listBoundsInRoot = coachListBounds
-    )
     } // Box
 
     // Dialog de consentimento LGPD + divulgação proeminente de localização (Google Play policy).
@@ -452,10 +443,9 @@ fun HomeScreenNew(
             text = {
                 Text(
                     "O Afilaxy coletará sua localização GPS para:\n\n" +
-                    "• Exibir sua posição aproximada (±100 m) no mapa para outros usuários\n" +
-                    "• Receber alertas de emergências próximas em segundo plano\n\n" +
-                    "Apenas nome de exibição e posição aproximada são compartilhados com quem precisar de ajuda. " +
-                    "Nenhum endereço exato ou dado pessoal sensível é divulgado. " +
+                    "• Avisar você de pedidos de ajuda próximos, inclusive em segundo plano\n\n" +
+                    "Guardamos só sua posição aproximada (±100 m), apagada quando você desliga o modo. " +
+                    "Quem pede ajuda vê só seu nome e a distância aproximada, nunca sua posição. " +
                     "Sua localização nunca é vendida.\n\n" +
                     "Você pode desativar o Modo Ajudante a qualquer momento.\n\n" +
                     "Consulte nossa Política de Privacidade em afilaxy.com/privacidade."

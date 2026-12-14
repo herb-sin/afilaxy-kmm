@@ -305,7 +305,9 @@ struct ToggleCard: View {
                 
                 Spacer()
                 
-                Toggle("", isOn: $isOn)
+                // labelsHidden: o rótulo serve só ao VoiceOver; visível, tomava o espaço do texto.
+                Toggle(title, isOn: $isOn)
+                    .labelsHidden()
                     .toggleStyle(SwitchToggleStyle(tint: .afiSuccess))
                     .onChange(of: isOn) { newValue in
                         onToggle(newValue)

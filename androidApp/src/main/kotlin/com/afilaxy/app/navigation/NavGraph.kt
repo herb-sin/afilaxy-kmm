@@ -21,6 +21,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.afilaxy.app.ui.screens.*
+import com.afilaxy.app.ui.onboarding.HomeCoachMarkOverlay
+import com.afilaxy.app.ui.onboarding.rememberHomeCoachMarkState
 import com.afilaxy.app.ui.scaffold.AfilaxyAppScaffoldSimple
 
 import com.afilaxy.domain.model.CheckInType
@@ -317,8 +319,13 @@ fun NavGraph(
         
         // Tabs principais com AfilaxyAppScaffoldSimple
         composable(AppRoutes.HOME) {
-            AfilaxyAppScaffoldSimple(navController = navController) {
+            val coachState = rememberHomeCoachMarkState()
+            AfilaxyAppScaffoldSimple(
+                navController = navController,
+                overlay = { HomeCoachMarkOverlay(state = coachState) }
+            ) {
                 HomeScreenNew(
+                    coachState = coachState,
                     weeklyCount = weeklyCountState.value,
                     totalEmergencies = totalEmergenciesState.value,
                     onNavigateToEmergency = {

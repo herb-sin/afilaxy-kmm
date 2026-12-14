@@ -8,7 +8,7 @@ struct CoachMarkTarget: Identifiable {
     let description: String
 }
 
-/// Bounds (no espaço de coordenadas nomeado "homeCoachMarkSpace") de cada alvo já medido.
+/// Bounds (em coordenadas globais, da tela) de cada alvo já medido.
 /// Chave = CoachMarkTarget.id.
 struct CoachMarkBoundsPreferenceKey: PreferenceKey {
     static var defaultValue: [String: CGRect] = [:]
@@ -46,6 +46,14 @@ final class HomeCoachMarkState: ObservableObject {
 
     func reportBounds(id: String, rect: CGRect) {
         bounds[id] = rect
+    }
+
+    /// Volta ao início, sem medidas. O estado vive no ContentView e sobrevive ao logout: sem
+    /// isso, um novo login reaproveitaria o passo e as posições da sessão anterior.
+    func reset() {
+        dismiss()
+        currentIndex = 0
+        bounds = [:]
     }
 
     func start() {
@@ -102,70 +110,99 @@ extension View {
                 GeometryReader { geo in
                     Color.clear.preference(
                         key: CoachMarkBoundsPreferenceKey.self,
-                        value: [id: geo.frame(in: .named("homeCoachMarkSpace"))]
+                        value: [id: geo.frame(in: .global)]
                     )
                 }
             )
     }
 }
 
-/// Overlay de "spotlight": escurece a tela inteira e recorta um retângulo arredondado
-/// transparente sobre o alvo atual (regra par-ímpar de preenchimento), com um balão de
+/// Véu da tela inteira com um recorte arredondado sobre o alvo (preencher com a regra par-ímpar).
+private struct SpotlightShape: Shape {
+    let hole: CGRect?
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        if let hole {
+            path.addRoundedRect(in: hole, cornerSize: CGSize(width: 16, height: 16))
+        }
+        return path
+    }
+}
+
+/// Overlay de "spotlight": escurece a tela inteira e destaca o alvo atual, com um balão de
 /// texto e navegação (Pular / Próximo/Entendi). Enquanto o alvo ainda não foi medido
 /// (rolagem em andamento), mostra apenas o véu escuro, mantendo o passo anterior visível
 /// até o próximo estar pronto (ver `HomeCoachMarkState.probe`).
+///
+/// Fica sobre o TabView (ContentView), e não dentro da Home: de lá o véu não alcançava a barra
+/// de status, o botão Sair nem a barra de abas.
 struct HomeCoachMarkOverlay: View {
     @ObservedObject var state: HomeCoachMarkState
 
+    private let holePadding: CGFloat = 10
+    private let bubbleGap: CGFloat = 12
+
     var body: some View {
-        if state.isActive {
-            GeometryReader { screen in
-                let target = state.currentBounds
-                let padding: CGFloat = 10
-                let cornerRadius: CGFloat = 16
-
-                ZStack(alignment: .topLeading) {
-                    Path { path in
-                        path.addRect(CGRect(origin: .zero, size: screen.size))
-                        if let target {
-                            let hole = target.insetBy(dx: -padding, dy: -padding)
-                            path.addRoundedRect(in: hole, cornerSize: CGSize(width: cornerRadius, height: cornerRadius))
-                        }
-                    }
-                    .fill(Color.black.opacity(0.72), style: FillStyle(eoFill: true))
-                    .allowsHitTesting(true)
-                    .onTapGesture { state.advance() }
-
-                    if let target, let step = state.currentTarget {
-                        let bubbleBelowTarget = target.maxY < screen.size.height * 0.62
-                        let bubbleWidth = screen.size.width - 40
-
-                        CoachMarkBubble(
-                            index: state.currentIndex,
-                            count: state.targets.count,
-                            title: step.title,
-                            description: step.description,
-                            isLastStep: state.currentIndex == state.targets.count - 1,
-                            onSkip: { state.dismiss() },
-                            onNext: { state.advance() }
-                        )
-                        .frame(width: bubbleWidth)
-                        .position(
-                            x: screen.size.width / 2,
-                            y: bubbleBelowTarget
-                                ? target.maxY + padding + 90
-                                : target.minY - padding - 90
-                        )
-                    }
-                }
+        ZStack {
+            if state.isActive {
+                veil
+                bubble
             }
-            .transition(.opacity)
-            .animation(.easeInOut(duration: 0.25), value: state.isActive)
-            .animation(.easeInOut(duration: 0.25), value: state.currentIndex)
-            // Propositalmente SEM .ignoresSafeArea(): o overlay precisa ocupar exatamente
-            // o mesmo frame da ScrollView (onde "homeCoachMarkSpace" foi declarado) para
-            // que as coordenadas dos alvos batam com as do véu/recorte.
         }
+        .animation(.easeInOut(duration: 0.25), value: state.isActive)
+        .animation(.easeInOut(duration: 0.25), value: state.currentIndex)
+        // Saiu da Home (ex.: chegou um pedido de ajuda): o tour acaba, não volta depois.
+        .onDisappear { state.dismiss() }
+    }
+
+    private var veil: some View {
+        GeometryReader { screen in
+            let shape = SpotlightShape(hole: holeRect(in: screen))
+            shape
+                .fill(Color.black.opacity(0.72), style: FillStyle(eoFill: true))
+                // O recorte deixa o toque passar: "Solicitar Ajuda" funciona durante o tour.
+                .contentShape(shape, eoFill: true)
+                .onTapGesture { state.advance() }
+        }
+        .ignoresSafeArea()
+        .transition(.opacity)
+    }
+
+    /// Balão do lado do alvo com mais espaço, ancorado na borda do recorte: cresce para longe
+    /// do alvo e não o cobre, mesmo com letras grandes.
+    @ViewBuilder
+    private var bubble: some View {
+        GeometryReader { screen in
+            if let hole = holeRect(in: screen), let step = state.currentTarget {
+                let spaceBelow = screen.size.height - hole.maxY
+                let isBelow = spaceBelow >= hole.minY
+
+                CoachMarkBubble(
+                    index: state.currentIndex,
+                    count: state.targets.count,
+                    title: step.title,
+                    description: step.description,
+                    isLastStep: state.currentIndex == state.targets.count - 1,
+                    onSkip: { state.dismiss() },
+                    onNext: { state.advance() }
+                )
+                .padding(.horizontal, 20)
+                .padding(.top, isBelow ? hole.maxY + bubbleGap : 0)
+                .padding(.bottom, isBelow ? 0 : spaceBelow + hole.height + bubbleGap)
+                .frame(width: screen.size.width, height: screen.size.height, alignment: isBelow ? .top : .bottom)
+            }
+        }
+        .transition(.opacity)
+    }
+
+    /// Recorte em volta do alvo, convertido das coordenadas globais para as de `proxy`.
+    private func holeRect(in proxy: GeometryProxy) -> CGRect? {
+        guard let target = state.currentBounds else { return nil }
+        let origin = proxy.frame(in: .global).origin
+        return target
+            .offsetBy(dx: -origin.x, dy: -origin.y)
+            .insetBy(dx: -holePadding, dy: -holePadding)
     }
 }
 

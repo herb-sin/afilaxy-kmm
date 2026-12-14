@@ -19,17 +19,20 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.afilaxy.app.navigation.AppRoutes
 
 /**
- * Scaffold principal do app com navegação bottom bar
+ * Scaffold principal do app com navegação bottom bar.
+ * [overlay] é desenhado por cima de tudo, inclusive da bottom bar e da barra de status.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AfilaxyAppScaffoldSimple(
     navController: NavController,
+    overlay: @Composable () -> Unit = {},
     content: @Composable () -> Unit
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -70,6 +73,8 @@ fun AfilaxyAppScaffoldSimple(
             content()
         }
     }
+    overlay()
+    } // Box
 }
 
 /**

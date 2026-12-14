@@ -8,6 +8,7 @@ struct HomeView: View {
     @EnvironmentObject var container: AppContainer
     @Environment(\.dismiss) private var dismiss
     @Binding var navigationPath: NavigationPath  // recebe homeNavigationPath do ContentView
+    @ObservedObject var coachState: HomeCoachMarkState  // tour; o véu é desenhado no ContentView
     @State private var showLogoutAlert = false
     @State private var helperToggle = false
     @State private var isTogglingHelper = false
@@ -41,23 +42,6 @@ struct HomeView: View {
     @State private var statsListener: ListenerRegistration? = nil
     // Localização para o RiskWidget — nil enquanto não obtida ou sem permissão
     @State private var riskLocation: CLLocationCoordinate2D? = nil
-    @StateObject private var coachState = HomeCoachMarkState(targets: [
-        CoachMarkTarget(
-            id: "emergency",
-            title: "Em crise de Asma, clique em 'Solicitar Ajuda'",
-            description: "Avisamos pessoas próximas que podem ajudar. Em risco de vida, ligue também para o SAMU (192)."
-        ),
-        CoachMarkTarget(
-            id: "checkin",
-            title: "Registre como você está",
-            description: "Dois check-ins por dia, de manhã e à noite, alimentam o motor de risco do Afilaxy para te ajudar a prever crises."
-        ),
-        CoachMarkTarget(
-            id: "helper",
-            title: "Quer ajudar?",
-            description: "Ative o 'Modo Ajudante' para receber alerta de pessoas com crise de Asma perto de você. Você escolhe quando ativar e desativar."
-        ),
-    ])
     #if DEBUG
     @State private var showLogShareSheet = false
     @State private var logShareItems: [URL] = []
@@ -139,7 +123,6 @@ struct HomeView: View {
             }
             .padding()
         }
-        .coordinateSpace(name: "homeCoachMarkSpace")
         .onPreferenceChange(CoachMarkBoundsPreferenceKey.self) { newBounds in
             for (id, rect) in newBounds { coachState.reportBounds(id: id, rect: rect) }
         }
@@ -147,7 +130,6 @@ struct HomeView: View {
             guard let id else { return }
             withAnimation { scrollProxy.scrollTo(id, anchor: .center) }
         }
-        .overlay(HomeCoachMarkOverlay(state: coachState))
         .background(Color.afiBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -169,7 +151,7 @@ struct HomeView: View {
             Text("Deseja realmente sair?")
         }
         // Dialog LGPD: exibido apenas na primeira ativação do Modo Ajudante
-        .alert("Sua localização será visível", isPresented: $showHelperConsentAlert) {
+        .alert("Uso da sua localização no Modo Ajudante", isPresented: $showHelperConsentAlert) {
             Button("Concordar e Continuar") {
                 helperMapConsentGiven = true
                 activateHelperMode()
@@ -180,9 +162,9 @@ struct HomeView: View {
             }
         } message: {
             Text(
-                "Ao ativar o Modo Ajudante, sua posição aproximada (±100 m) ficará visível " +
-                "no mapa para outros usuários Afilaxy.\nSeu nome de exibição é compartilhado; " +
-                "nenhum endereço ou dado sensível.\nDesative o modo a qualquer momento."
+                "Usamos sua posição aproximada (±100 m), inclusive em segundo plano, para avisar " +
+                "você de pedidos de ajuda próximos.\nQuem pede ajuda vê só seu nome e a distância " +
+                "aproximada, nunca sua posição.\nEla é apagada quando você desliga o modo."
             )
         }
         .alert("Erro ao ativar Modo Ajudante", isPresented: $showHelperErrorAlert) {

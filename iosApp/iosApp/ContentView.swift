@@ -60,6 +60,25 @@ struct ContentView: View {
 
     @State private var showSessionInvalidatedAlert = false
 
+    /// Tour de boas-vindas da Home. Fica aqui para o véu cobrir também a barra de abas e o topo.
+    @StateObject private var coachState = HomeCoachMarkState(targets: [
+        CoachMarkTarget(
+            id: "emergency",
+            title: "Em crise de Asma, clique em 'Solicitar Ajuda'",
+            description: "Avisamos pessoas próximas que podem ajudar. Em risco de vida, ligue também para o SAMU (192)."
+        ),
+        CoachMarkTarget(
+            id: "checkin",
+            title: "Registre como você está",
+            description: "Dois check-ins por dia, de manhã e à noite, alimentam o motor de risco do Afilaxy para te ajudar a prever crises."
+        ),
+        CoachMarkTarget(
+            id: "helper",
+            title: "Quer ajudar?",
+            description: "Ative o 'Modo Ajudante' para receber alerta de pessoas com crise de Asma perto de você. Você escolhe quando ativar e desativar."
+        ),
+    ])
+
     // Emergency handling
     @State private var emergencyRouteActive = false
     @State private var chatNavigatedId: String? = nil
@@ -82,7 +101,7 @@ struct ContentView: View {
             TabView(selection: $selectedTab) {
                 // MARK: - Home Tab
                 NavigationStack(path: $homeNavigationPath) {
-                    HomeView(navigationPath: $homeNavigationPath)
+                    HomeView(navigationPath: $homeNavigationPath, coachState: coachState)
                         .navigationDestination(for: AppRoute.self) { route in
                             destinationView(for: route)
                         }
@@ -131,6 +150,12 @@ struct ContentView: View {
             .tint(.blue)
             // iOS 18+ adaptive sidebar for iPad
             .tabViewStyle(adaptiveTabViewStyle)
+            // Só com a Home à vista: nunca por cima de um pedido de ajuda ou de outra tela.
+            .overlay {
+                if selectedTab == .home && homeNavigationPath.isEmpty {
+                    HomeCoachMarkOverlay(state: coachState)
+                }
+            }
             .onAppear {
                 setupLocationPermissions()
             }
@@ -244,6 +269,7 @@ struct ContentView: View {
         } else {
             // ── Login ─────────────────────────────────────────────────────
             LoginView(onLoginSuccess: {
+                coachState.reset()
                 PostLoginTourFlag.pending = true
                 isLoggedIn = true
             })
