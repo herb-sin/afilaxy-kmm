@@ -509,7 +509,7 @@ struct EditProfileSheet: View {
                     }
 
                     EditProfileSection(icon: "cross.case.fill", title: "Comorbidades (opcional)") {
-                        ProfileInfoBox("Marque as que se aplicam. Usado só para calcular seu nível de risco com mais precisão, nunca compartilhado.")
+                        ProfileInfoBox("Marque as que se aplicam. Usado para calcular seu nível de risco e no seu relatório. Só entra em pesquisa, sem seu nome, se você autorizar.")
                         Toggle("Refluxo / DRGE", isOn: $hasGerd)
                         Toggle("Apneia do sono", isOn: $hasSleepApnea)
                         Toggle("Rinite alérgica", isOn: $hasRhinitis)
@@ -527,7 +527,11 @@ struct EditProfileSheet: View {
                     // internação nos últimos 12 meses, e UTI/intubação alguma vez. Alimenta o
                     // piso de risco do motor (espelha ProfileScreenNew.kt).
                     EditProfileSection(icon: "cross.fill", title: "Crises graves (opcional)") {
-                        ProfileInfoBox("Crise grave é a que precisou de corticoide em comprimido ou xarope por 3 dias ou mais, de pronto-socorro/UPA ou de internação. Usado só para calcular seu nível de risco e no seu relatório.")
+                        ProfileInfoBox("""
+                            Crise grave é a que precisou de corticoide em comprimido ou xarope por 3 dias ou mais, \
+                            de pronto-socorro/UPA ou de internação. Usado para calcular seu nível de risco e no seu \
+                            relatório. Só entra em pesquisa, sem seu nome, se você autorizar.
+                            """)
                         Stepper(value: severeCountBinding, in: 0...12) {
                             Text("Crises graves nos últimos 12 meses: " + (severeCount >= 12 ? "12+" : String(severeCount)))
                         }
@@ -551,7 +555,7 @@ struct EditProfileSheet: View {
                     }
 
                     EditProfileSection(icon: "bandage.fill", title: "Alergias (opcional)") {
-                        ProfileInfoBox("Marque as que se aplicam. Usado só para calcular seu nível de risco com mais precisão, nunca compartilhado.")
+                        ProfileInfoBox("Marque as que se aplicam. Usado para calcular seu nível de risco e no seu relatório. Só entra em pesquisa, sem seu nome, se você autorizar.")
                         Toggle("Alergia alimentar confirmada", isOn: $hasFoodAllergy)
                         Toggle("Alergia a anti-inflamatórios (AINEs/aspirina)", isOn: $hasNsaidAllergy)
                         Toggle("Alergia a ácaros, pólen, mofo ou pelos de animais", isOn: $hasInhalantAllergy)

@@ -648,7 +648,7 @@ private fun EditProfileSheetContent(
         // Seção 2b: Comorbidades (autodeclaradas, sem verificação clínica — alimenta o motor de risco)
         item {
             EditSection(icon = Icons.Default.HealthAndSafety, title = "Comorbidades (opcional)") {
-                ProfileInfoBox("Marque as que se aplicam. Usado só para calcular seu nível de risco com mais precisão, nunca compartilhado.")
+                ProfileInfoBox("Marque as que se aplicam. Usado para calcular seu nível de risco e no seu relatório. Só entra em pesquisa, sem seu nome, se você autorizar.")
                 ProfileSwitchRow("Refluxo / DRGE", hasGerd, onHasGerdChange)
                 ProfileSwitchRow("Apneia do sono", hasSleepApnea, onHasSleepApneaChange)
                 ProfileSwitchRow("Rinite alérgica", hasRhinitis, onHasRhinitisChange)
@@ -677,7 +677,7 @@ private fun EditProfileSheetContent(
         // de risco do motor (nunca "Baixo" com histórico de crise grave).
         item {
             EditSection(icon = Icons.Default.LocalHospital, title = "Crises graves (opcional)") {
-                ProfileInfoBox("Crise grave é a que precisou de corticoide em comprimido ou xarope por 3 dias ou mais, de pronto-socorro/UPA ou de internação. Usado só para calcular seu nível de risco e no seu relatório.")
+                ProfileInfoBox("Crise grave é a que precisou de corticoide em comprimido ou xarope por 3 dias ou mais, de pronto-socorro/UPA ou de internação. Usado para calcular seu nível de risco e no seu relatório. Só entra em pesquisa, sem seu nome, se você autorizar.")
                 SevereExacerbationCounter(
                     count = severeCount,
                     onCountChange = onSevereCountChange
@@ -719,7 +719,7 @@ private fun EditProfileSheetContent(
         // ao final é só registro pessoal, não pontua)
         item {
             EditSection(icon = Icons.Default.Sick, title = "Alergias (opcional)") {
-                ProfileInfoBox("Marque as que se aplicam. Usado só para calcular seu nível de risco com mais precisão, nunca compartilhado.")
+                ProfileInfoBox("Marque as que se aplicam. Usado para calcular seu nível de risco e no seu relatório. Só entra em pesquisa, sem seu nome, se você autorizar.")
                 ProfileSwitchRow("Alergia alimentar confirmada", hasFoodAllergy, onHasFoodAllergyChange)
                 ProfileSwitchRow("Alergia a anti-inflamatórios (AINEs/aspirina)", hasNsaidAllergy, onHasNsaidAllergyChange)
                 ProfileSwitchRow("Alergia a ácaros, pólen, mofo ou pelos de animais", hasInhalantAllergy, onHasInhalantAllergyChange)
