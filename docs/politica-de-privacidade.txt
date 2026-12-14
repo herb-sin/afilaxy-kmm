@@ -218,7 +218,7 @@ imediatamente a AFILAXY em caso de suspeita de uso não autorizado pelo canal
 
 Categoria                              | Prazo de retenção
 ---------------------------------------|--------------------------------------------
-Dados de cadastro e perfil             | Vigência da conta + 5 anos após encerramento
+Dados de cadastro e perfil             | Até a exclusão da conta
 Perfil Médico autodeclarado            | Até revogação do consentimento ou
                                        | encerramento da conta
 Check-ins e Índice de Bem-Estar        | Pelo período de vigência da conta
