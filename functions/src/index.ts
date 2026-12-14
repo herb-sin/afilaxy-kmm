@@ -17,6 +17,7 @@ import {
     firstName, hasStoredPosition, HELPER_RADIUS_KM, HelperCandidate, notificationBlockReason,
     roundToRegion, selectNearbyHelpers,
 } from './emergencyRules';
+import { isSubscriptionExpired, subscriptionUpdateFields } from './subscriptionRules';
 
 // Inicializar Firebase Admin
 admin.initializeApp();
@@ -225,7 +226,7 @@ export const stripeWebhook = onRequest(async (req, res) => {
             if (!snapshot.empty) {
                 const professionalId = snapshot.docs[0].id;
                 await getFirestore().collection('health_professionals').doc(professionalId).update({
-                    subscriptionExpiry: currentPeriodEnd,
+                    ...subscriptionUpdateFields(subscription.status, currentPeriodEnd),
                     updatedAt: FieldValue.serverTimestamp()
                 });
                 console.log(`🔄 Expiry sincronizado para ${professionalId}: ${new Date(currentPeriodEnd).toISOString()}`);
@@ -254,14 +255,15 @@ export const checkExpiredSubscriptions = onSchedule(
         try {
             const now = Date.now();
 
-            // Buscar profissionais com assinatura expirada
+            // A validade é conferida aqui, e não na consulta: filtrar pelos dois campos exige um
+            // índice composto que não existe, e por isso esta tarefa falhava toda noite.
             const snapshot = await getFirestore()
                 .collection('health_professionals')
-                .where('subscriptionExpiry', '<', now)
                 .where('subscriptionPlan', '!=', 'NONE')
                 .get();
+            const expired = snapshot.docs.filter((doc) => isSubscriptionExpired(doc.data(), now));
 
-            if (snapshot.empty) {
+            if (expired.length === 0) {
                 console.log('No expired subscriptions found');
                 return;
             }
@@ -269,7 +271,7 @@ export const checkExpiredSubscriptions = onSchedule(
             const batch = getFirestore().batch();
             let count = 0;
 
-            snapshot.docs.forEach((doc) => {
+            expired.forEach((doc) => {
                 batch.update(doc.ref, {
                     subscriptionPlan: 'NONE',
                     updatedAt: FieldValue.serverTimestamp()
