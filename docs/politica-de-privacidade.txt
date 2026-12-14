@@ -40,6 +40,9 @@ Dado                        | Finalidade
 Alergias conhecidas         | Fator de ponderação no Índice de Bem-Estar
 Medicações em uso           | Fator de ponderação no Índice de Bem-Estar
 Condições médicas           | Fator de ponderação no Índice de Bem-Estar
+Crises graves de asma       | Fator de ponderação no Índice de Bem-Estar
+Ano de nascimento           | Idade no relatório de saúde do Usuário
+Sexo, estado e município    | Somente pesquisa, se autorizada (seção 2.9)
 
 ATENÇÃO: estes dados constituem dados pessoais sensíveis nos termos do art. 5º,
 II da LGPD, por se referirem à saúde do titular. Seu tratamento é realizado
@@ -71,6 +74,10 @@ selfCareGood (respostas binárias)      | autodeclarado        | cálculo do Ín
 AQI, temperatura, umidade              | Dado ambiental,      | Contextualização
 (contexto ambiental)                   | não pessoal          | do check-in
 Data, hora e período (matinal/noturno) | Dado temporal        | Registro histórico
+
+O Usuário também pode responder, a cada quatro semanas, ao Teste de Controle da
+Asma (ACT). As respostas e a pontuação são guardadas na conta para acompanhamento
+e para o relatório de saúde do próprio Usuário.
 
 --------------------------------------------------------------------------------
 
@@ -129,6 +136,29 @@ Endereço IP, versão do sistema operacional, modelo do dispositivo, token FCM
 (para notificações push), logs de acesso e sessão. Utilizados para segurança,
 diagnóstico técnico e melhoria dos serviços.
 
+--------------------------------------------------------------------------------
+
+2.9 PESQUISA CIENTÍFICA — opcional
+
+A participação é desligada por padrão e depende de consentimento específico do
+Usuário. Quem autoriza permite o uso dos seguintes dados em pesquisas sobre asma e
+no desenvolvimento de modelos de previsão de crises: check-ins, testes de controle
+da asma (ACT), índices de risco, pedidos de ajuda (com a região de ~1 km e o
+contexto ambiental), ano de nascimento, sexo, estado e município, e as
+comorbidades, alergias e crises graves marcadas no Perfil Médico.
+
+Esses dados são PSEUDONIMIZADOS: saem identificados por um código, sem nome,
+e-mail, telefone, mensagens, textos livres do perfil ou localização precisa. Não
+são dados anônimos, porque o código ainda permite à AFILAXY relacioná-los ao
+Usuário; por isso continuam protegidos pela LGPD como dados pessoais sensíveis.
+Fora da equipe de pesquisa, são divulgados somente resultados agregados, sem
+identificação individual.
+
+Recusar ou revogar não altera o acesso ao aplicativo. A revogação pode ser feita a
+qualquer momento, no Android em Perfil > Privacidade e conta e no iOS em
+Configurações > Privacidade, e impede o uso dos dados em novas extrações. O Usuário
+também pode pedir a eliminação dos dados já extraídos pelo canal da seção 12.
+
 ================================================================================
 3. BASE LEGAL PARA O TRATAMENTO
 ================================================================================
@@ -142,8 +172,10 @@ Perfil Médico autodeclarado          | Consentimento expresso do titular
 Check-ins de bem-estar               | Execução de contrato (art. 7º, V)
 Geolocalização em emergências        | Consentimento (art. 7º, I) e proteção
                                      | da vida (art. 7º, VIII)
-Dados anonimizados para pesquisa     | Pesquisa com garantia de anonimização
-                                     | (art. 7º, IV)
+Dados pseudonimizados para pesquisa  | Consentimento específico do titular
+(opcional, seção 2.9)                | (art. 11, I)
+Estatísticas anonimizadas e          | Não são dados pessoais (art. 12)
+agregadas                            |
 
 ================================================================================
 4. COMPARTILHAMENTO DE DADOS
@@ -169,8 +201,9 @@ tratam dados em nome da AFILAXY sob obrigações contratuais de confidencialidad
 IV — Autoridades competentes: em cumprimento de ordem judicial ou determinação
 legal;
 
-V — Pesquisa e saúde pública: dados anonimizados e agregados, sem possibilidade
-de identificação individual.
+V — Pesquisa e saúde pública: somente resultados anonimizados e agregados, sem
+identificação individual. Os dados pseudonimizados da seção 2.9 ficam restritos à
+equipe de pesquisa.
 
 ================================================================================
 5. PROCESSADORES TERCEIROS
@@ -203,7 +236,7 @@ A AFILAXY adota as seguintes medidas de segurança:
 - Controle de acesso por perfil de usuário com regras de segurança no banco
   de dados;
 - Acesso ao Perfil Médico restrito ao próprio Usuário e, mediante consentimento,
-  ao Profissional de Saúde vinculado;
+  ao Profissional de Saúde vinculado e ao uso em pesquisa descrito na seção 2.9;
 - Chat de emergência acessível exclusivamente pelo solicitante e pelo Helper da
   sessão;
 - Monitoramento de acessos e logs de auditoria.
@@ -226,7 +259,9 @@ Localização precisa em emergências     | Até o encerramento do pedido
 Região do pedido de ajuda (~1 km)      | Até a exclusão da conta
 Localização do Modo Ajudante (~100 m)  | Até desligar o Modo Ajudante
 Dados de navegação e logs              | Até 6 meses
-Dados anonimizados para pesquisa       | Indefinidamente (não permitem identificação)
+Dados pseudonimizados para pesquisa    | Enquanto durar a pesquisa ou até o pedido de
+                                       | eliminação pelo Usuário (seção 2.9)
+Estatísticas anonimizadas e agregadas  | Indefinidamente (não permitem identificação)
 
 ================================================================================
 8. DADOS BIOMÉTRICOS (HEALTHKIT E HEALTH CONNECT)

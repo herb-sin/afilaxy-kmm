@@ -80,6 +80,23 @@ struct PrivacyView: View {
                         title: "8. Segurança",
                         content: "Implementamos autenticação Firebase, HTTPS e monitoramento de segurança."
                     )
+
+                    PrivacySection(
+                        title: "9. Pesquisa (opcional)",
+                        content: """
+                            Desligada por padrão. Se você autorizar, usamos em pesquisas sobre asma e em modelos \
+                            de previsão de crises: check-ins, testes de controle da asma (ACT), índices de risco, \
+                            pedidos de ajuda, ano de nascimento, sexo, município e perfil de saúde.
+
+                            Os dados são identificados só por um código, sem nome, e-mail, mensagens ou \
+                            localização exata. Eles não são anônimos: o código ainda permite ligá-los a você, e \
+                            por isso só são usados com a sua autorização. Para mapas e publicações, saem apenas \
+                            totais, sem identificar ninguém.
+
+                            Você pode revogar a qualquer momento em Configurações > Privacidade e pedir a \
+                            eliminação do que já foi separado para pesquisa pelo e-mail afilaxy@gmail.com.
+                            """
+                    )
                     
                     Text("Em conformidade com a LGPD")
                         .font(.caption)

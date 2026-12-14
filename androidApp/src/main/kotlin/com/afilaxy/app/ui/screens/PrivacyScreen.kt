@@ -130,7 +130,7 @@ fun PrivacyScreen(navController: NavController) {
             item {
                 PrivacySection(
                     title = "11. Analytics & Machine Learning",
-                    content = "Analytics: métricas de uso do app (telas abertas, falhas), sem dados de saúde.\n\nPesquisa (consentimento específico, opcional e desligado por padrão): check-ins, testes de controle da asma (ACT), índices de risco, pedidos de ajuda, ano de nascimento e perfil de saúde, identificados só por um código, sem nome, e-mail, mensagens ou localização exata. Usados em pesquisas sobre asma e no desenvolvimento de modelos de previsão de crises.\n\nVocê pode revogar o consentimento de pesquisa a qualquer momento em Perfil > Privacidade e conta."
+                    content = "Analytics: métricas de uso do app (telas abertas, falhas), sem dados de saúde.\n\nPesquisa (consentimento específico, opcional e desligado por padrão): check-ins, testes de controle da asma (ACT), índices de risco, pedidos de ajuda, ano de nascimento, sexo, município e perfil de saúde, identificados só por um código, sem nome, e-mail, mensagens ou localização exata. Usados em pesquisas sobre asma e no desenvolvimento de modelos de previsão de crises.\n\nEsses dados não são anônimos: o código ainda permite ligá-los a você, e por isso só são usados com a sua autorização. Para mapas e publicações, saem apenas totais, sem identificar ninguém.\n\nVocê pode revogar o consentimento de pesquisa a qualquer momento em Perfil > Privacidade e conta e pedir a eliminação do que já foi separado para pesquisa pelo e-mail afilaxy@gmail.com."
                 )
             }
 
