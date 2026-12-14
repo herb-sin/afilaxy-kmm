@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
     firstName,
+    hasStoredPosition,
     notificationBlockReason,
     roundToRegion,
     selectNearbyHelpers,
@@ -67,4 +68,16 @@ test('roundToRegion: duas casas decimais (~1 km) e null para valor inválido', (
     assert.equal(roundToRegion(null), null);
     assert.equal(roundToRegion('-9.66'), null);
     assert.equal(roundToRegion(Number.NaN), null);
+});
+
+test('hasStoredPosition: acusa qualquer campo de posição, inclusive coordenada zero', () => {
+    assert.equal(hasStoredPosition({ latitude: -9.666, longitude: -35.712 }), true);
+    assert.equal(hasStoredPosition({ latitude: 0 }), true);
+    assert.equal(hasStoredPosition({ geohash: '7nkx' }), true);
+});
+
+test('hasStoredPosition: perfil já limpo não dispara nova limpeza', () => {
+    assert.equal(hasStoredPosition({ name: 'Maria', helperModeUsed: true }), false);
+    assert.equal(hasStoredPosition({ latitude: null, longitude: null }), false);
+    assert.equal(hasStoredPosition(undefined), false);
 });

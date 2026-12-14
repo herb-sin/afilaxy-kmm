@@ -14,8 +14,8 @@ import { getStorage } from 'firebase-admin/storage';
 import { getAuth } from 'firebase-admin/auth';
 import * as geofireCommon from 'geofire-common';
 import {
-    firstName, HELPER_RADIUS_KM, HelperCandidate, notificationBlockReason, roundToRegion,
-    selectNearbyHelpers,
+    firstName, hasStoredPosition, HELPER_RADIUS_KM, HelperCandidate, notificationBlockReason,
+    roundToRegion, selectNearbyHelpers,
 } from './emergencyRules';
 
 // Inicializar Firebase Admin
@@ -666,37 +666,34 @@ export const onChatMessage = onDocumentCreated(
 );
 
 /**
- * Trigger quando localização do usuário é atualizada
- * Recalcula e salva o geohash automaticamente
+ * Tira do perfil a posição do Modo Ajudante. Nada lê esses campos em users (a busca por
+ * proximidade usa helpers/{uid}, apagado ao desligar o modo), então ali a posição só sobrava.
+ * Fica apenas a marca helperModeUsed, sem localização, usada por scripts/contagem_ajudantes.js.
+ */
+const clearStoredPosition = () => ({
+    latitude: FieldValue.delete(),
+    longitude: FieldValue.delete(),
+    geohash: FieldValue.delete(),
+    locationUpdatedAt: FieldValue.delete(),
+    helperModeUsed: true,
+});
+
+/**
+ * Versões do app até a 2.4.1 (Android) gravam a posição em users ao ligar o Modo Ajudante.
+ * Apaga assim que chega. A própria limpeza dispara este trigger de novo, mas aí já não há
+ * posição e ele termina.
  */
 export const onUserLocationUpdate = onDocumentUpdated(
     'users/{userId}',
     async (event) => {
-        const change = event.data;
-        if (!change) return;
-        const after = change.after.data();
-        const before = change.before.data();
+        const after = event.data?.after;
+        if (!after || !hasStoredPosition(after.data())) return;
 
-        // Verificar se localização mudou
-        if (after.latitude !== before.latitude || after.longitude !== before.longitude) {
-            console.log(`Atualizando geohash para usuário ${event.params.userId}`);
-
-            try {
-                // Validar coordenadas
-                if (!after.latitude || !after.longitude) {
-                    console.log('Coordenadas inválidas');
-                    return;
-                }
-
-                // Calcular geohash
-                const hash = geofireCommon.geohashForLocation([after.latitude, after.longitude]);
-
-                // Atualizar documento com novo geohash
-                await change.after.ref.update({ geohash: hash });
-                console.log(`Geohash atualizado para ${event.params.userId}`);
-            } catch (error) {
-                console.error('Erro ao atualizar geohash:', error);
-            }
+        try {
+            await after.ref.update(clearStoredPosition());
+        } catch (error) {
+            // Conta excluída no meio do caminho: não há mais o que limpar.
+            console.error(`Erro ao apagar a posição do perfil ${event.params.userId}:`, error);
         }
     }
 );
@@ -705,35 +702,23 @@ export const onUserLocationUpdate = onDocumentUpdated(
 // Para re-executar se necessário, usar Admin SDK localmente via script Node.js
 
 /**
- * Cron diário às 03:00 BRT — limpa coordenadas GPS de usuários inativos há mais de 24h.
- * Preserva dados históricos mas nulifica latitude/longitude para não expor localização stale.
+ * Cron diário às 03:00 BRT — apaga a posição que tenha sobrado em users: perfis gravados antes
+ * de onUserLocationUpdate passar a limpar, ou uma falha pontual dele.
  */
 export const cleanStaleLocations = onSchedule(
     { schedule: '0 6 * * *', timeZone: 'UTC' },
     async () => {
         const db = getFirestore();
-        const cutoff = Date.now() - 24 * 60 * 60 * 1000; // 24h atrás
+        const snapshot = await db.collection('users').where('latitude', '!=', null).get();
 
-        const snapshot = await db.collection('users')
-            .where('locationUpdatedAt', '<', new Date(cutoff))
-            .where('latitude', '!=', null)
-            .get();
-
-        if (snapshot.empty) {
-            console.log('cleanStaleLocations: nenhuma localização stale encontrada');
-            return;
+        const CHUNK = 400;
+        for (let i = 0; i < snapshot.docs.length; i += CHUNK) {
+            const batch = db.batch();
+            for (const doc of snapshot.docs.slice(i, i + CHUNK)) {
+                batch.update(doc.ref, clearStoredPosition());
+            }
+            await batch.commit();
         }
-
-        const batch = db.batch();
-        snapshot.docs.forEach((doc) => {
-            batch.update(doc.ref, {
-                latitude: FieldValue.delete(),
-                longitude: FieldValue.delete(),
-                locationUpdatedAt: FieldValue.delete(),
-            });
-        });
-
-        await batch.commit();
         console.log(`✅ cleanStaleLocations: ${snapshot.size} localizações removidas`);
     }
 );
@@ -1311,6 +1296,13 @@ export const onHelperWrite = onDocumentWritten(
 
         const after = change.after.data()!;
         const before = change.before.exists ? change.before.data()! : {} as any;
+
+        // Modo Ajudante acabou de ser ligado: marca no perfil que já foi usado (sem localização).
+        if (!change.before.exists) {
+            await getFirestore().collection('users').doc(event.params.helperId)
+                .update({ helperModeUsed: true })
+                .catch((e) => console.error('Erro ao marcar uso do Modo Ajudante:', e));
+        }
 
         // Só atualizar geohash se as coordenadas mudaram ou geohash ainda não existe
         if (after.latitude === before.latitude &&

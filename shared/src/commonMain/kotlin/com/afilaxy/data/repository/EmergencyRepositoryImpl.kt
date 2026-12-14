@@ -199,13 +199,6 @@ class EmergencyRepositoryImpl(
             val obfuscatedLat = round(latitude * 1000) / 1000.0
             val obfuscatedLon = round(longitude * 1000) / 1000.0
             
-            try {
-                firestore.collection("users").document(userId)
-                    .update(mapOf("latitude" to obfuscatedLat, "longitude" to obfuscatedLon))
-            } catch (e: Exception) {
-                com.afilaxy.util.Logger.w("EmergencyRepo", "Falha ao atualizar localização em users/${userId}: ${e.message}")
-            }
-
             // Grava coordenadas obfuscadas no Firestore — sem email (PII desnecessária para o mapa)
             // takeIf { isNotBlank() } evita string vazia quando GitLive retorna "" em vez de null
             val helperName = auth.currentUser?.displayName?.takeIf { it.isNotBlank() }

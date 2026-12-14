@@ -75,10 +75,6 @@ class FakeAuthRepository(
         // No-op for testing
     }
     
-    override suspend fun updateUserLocation(latitude: Double, longitude: Double) {
-        // No-op for testing
-    }
-    
     override fun observeAuthState(): Flow<User?> {
         return flowOf(currentUser)
     }

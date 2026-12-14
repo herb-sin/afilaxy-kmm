@@ -5,9 +5,10 @@
 // Como o app registra o Modo Ajudante (verificado no código em 28/11/2026):
 // - users.isHelper é gravado como false no cadastro e nunca vira true → não serve.
 // - helpers/{uid} existe só enquanto o modo está ligado; é apagado ao desligar.
-// - users.latitude/longitude hoje só são gravados por activateHelper (commit 5eb7872, 19/04/2026),
-//   mas versões anteriores também gravavam latitude em users; em 28/11/2026 o helper mais antigo
-//   tinha lastUpdate de 27/03/2026. Contas apagadas não deixam rastro.
+// - users.helperModeUsed (desde dez/2026) é gravado pelas Functions quando o modo é ligado. Nos
+//   perfis antigos veio da posição que ficava em users, apagada na mesma ocasião; versões
+//   anteriores a 19/04/2026 também gravavam latitude fora do Modo Ajudante, então nesses perfis
+//   a marca é aproximada. Contas apagadas não deixam rastro.
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 initializeApp({ projectId: 'afilaxy-app' });
@@ -26,7 +27,8 @@ const n = async (q) => (await q.count().get()).data().count;
 
   const out = {
     'Usuários (users)': await n(users),
-    'Já ativaram o Modo Ajudante (users com latitude)': await n(users.where('latitude', '!=', null)),
+    'Já ativaram o Modo Ajudante (helperModeUsed)': await n(users.where('helperModeUsed', '==', true)),
+    'Perfis ainda com posição gravada (esperado 0)': await n(users.where('latitude', '!=', null)),
     'Modo Ajudante ligado agora (helpers)': await n(helpers),
     'Modo Ajudante ligado agora com isActive=true': await n(helpers.where('isActive', '==', true)),
     'Pedidos de ajuda no total': await n(db.collection('emergency_requests')),

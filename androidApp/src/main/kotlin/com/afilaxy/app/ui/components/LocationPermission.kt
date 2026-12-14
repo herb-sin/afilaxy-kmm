@@ -139,11 +139,11 @@ fun RequestLocationPermission(
             text = {
                 Text(
                     "O Afilaxy coleta sua localização GPS para:\n\n" +
-                    "• Encontrar helpers (profissionais de saúde) próximos durante uma emergência\n" +
+                    "• Encontrar helpers (voluntários) próximos durante uma emergência\n" +
                     "• Enviar sua posição ao helper que aceitar o chamado\n" +
                     "• Monitorar emergências em segundo plano enquanto você está como helper disponível\n\n" +
-                    "Sua localização nunca é vendida. É compartilhada somente com o helper atribuído " +
-                    "à sua emergência e descartada ao término do atendimento.\n\n" +
+                    "Sua localização nunca é vendida. A posição exata vai somente para o helper que " +
+                    "aceitar seu pedido; ao término, fica só a região (~1 km) no seu histórico.\n\n" +
                     "Consulte nossa Política de Privacidade em afilaxy.com/privacidade para mais detalhes."
                 )
             },

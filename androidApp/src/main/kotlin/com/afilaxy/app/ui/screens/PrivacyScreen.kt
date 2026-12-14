@@ -42,7 +42,7 @@ fun PrivacyScreen(navController: NavController) {
             
             item {
                 Text(
-                    "Última atualização: Abril de 2025",
+                    "Última atualização: dezembro de 2026\nVersão completa em afilaxy.com/privacidade",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -51,7 +51,7 @@ fun PrivacyScreen(navController: NavController) {
             item {
                 PrivacySection(
                     title = "1. Informações Coletadas",
-                    content = "Coletamos:\n• Nome e email (cadastro)\n• Localização GPS (durante uso ativo)\n• Dados de emergências criadas\n• Mensagens de chat\n• Token FCM para notificações"
+                    content = "Coletamos:\n• Nome e email (cadastro)\n• Localização (veja o item 3)\n• Dados de emergências criadas\n• Mensagens de chat\n• Token FCM para notificações"
                 )
             }
             
@@ -65,14 +65,14 @@ fun PrivacyScreen(navController: NavController) {
             item {
                 PrivacySection(
                     title = "3. Localização",
-                    content = "Sua localização é coletada apenas quando:\n• Você cria uma emergência\n• Está no modo helper ativo\n• Não rastreamos localização em segundo plano sem necessidade"
+                    content = "Usamos sua localização quando:\n• Você pede ajuda: o helper que aceitar recebe a localização exata; os demais usuários, só a aproximada (~100 m), sem seu nome\n• Você toca no botão de localização do chat: o outro participante recebe sua localização exata\n• O Modo Ajudante está ligado, inclusive em segundo plano: guardamos só a posição aproximada (~100 m)\n• O app consulta clima e qualidade do ar: enviamos só a posição aproximada (~100 m), sem identificar você"
                 )
             }
             
             item {
                 PrivacySection(
                     title = "4. Compartilhamento de Dados",
-                    content = "Compartilhamos dados apenas:\n• Com helpers durante emergências ativas\n• Com autoridades se legalmente exigido\n• Nunca vendemos seus dados"
+                    content = "Compartilhamos dados apenas:\n• Com o outro participante da emergência, enquanto ela estiver ativa\n• Localização aproximada com os serviços de clima e qualidade do ar\n• Com autoridades se legalmente exigido\n• Nunca vendemos seus dados"
                 )
             }
             
@@ -102,14 +102,14 @@ fun PrivacyScreen(navController: NavController) {
             item {
                 PrivacySection(
                     title = "7. Retenção de Dados",
-                    content = "Mantemos dados:\n• Conta ativa: enquanto usar o app\n• Emergências: 90 dias após resolução\n• Chats: 30 dias após emergência\n• Logs: 30 dias"
+                    content = "Mantemos dados:\n• Localização exata: até a emergência encerrar; depois fica só a região (~1 km)\n• Posição do Modo Ajudante: até você desligar o modo\n• Emergências e chats: até a exclusão da conta\n• Logs: até 6 meses"
                 )
             }
             
             item {
                 PrivacySection(
                     title = "8. Cookies e Tecnologias",
-                    content = "Usamos:\n• Firebase Analytics (anônimo)\n• Crashlytics (relatórios de erro)\n• Você pode desativar nas configurações"
+                    content = "Usamos:\n• Firebase Analytics (métricas de uso, sem dados de saúde)\n• Você pode desativar nas configurações"
                 )
             }
             

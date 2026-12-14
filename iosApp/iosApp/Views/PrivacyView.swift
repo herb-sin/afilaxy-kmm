@@ -11,7 +11,7 @@ struct PrivacyView: View {
                         .font(.title)
                         .fontWeight(.bold)
                     
-                    Text("Última atualização: Janeiro de 2024")
+                    Text("Última atualização: dezembro de 2026\nVersão completa em afilaxy.com/privacidade")
                         .font(.caption)
                         .foregroundColor(.gray)
                     
@@ -27,12 +27,12 @@ struct PrivacyView: View {
                     
                     PrivacySection(
                         title: "3. Localização",
-                        content: "Coletada apenas durante criação de emergências ou modo helper ativo."
+                        content: "Usamos sua localização quando:\n• Você pede ajuda: o helper que aceitar recebe a localização exata; os demais usuários, só a aproximada (~100 m), sem seu nome\n• Você toca no botão de localização do chat: o outro participante recebe sua localização exata\n• O Modo Ajudante está ligado, inclusive em segundo plano: guardamos só a posição aproximada (~100 m)\n• O app consulta clima e qualidade do ar: enviamos só a posição aproximada (~100 m), sem identificar você"
                     )
                     
                     PrivacySection(
                         title: "4. Compartilhamento",
-                        content: "Compartilhamos dados apenas com helpers durante emergências. Nunca vendemos seus dados."
+                        content: "Compartilhamos dados apenas:\n• Com o outro participante da emergência, enquanto ela estiver ativa\n• Localização aproximada com os serviços de clima e qualidade do ar\n• Com autoridades, se legalmente exigido\n• Nunca vendemos seus dados"
                     )
                     
                     PrivacySection(
@@ -50,7 +50,12 @@ struct PrivacyView: View {
                         .frame(maxWidth: .infinity)
 
                     PrivacySection(
-                        title: "7. Segurança",
+                        title: "7. Retenção de Dados",
+                        content: "Mantemos dados:\n• Localização exata: até a emergência encerrar; depois fica só a região (~1 km)\n• Posição do Modo Ajudante: até você desligar o modo\n• Emergências e chats: até a exclusão da conta\n• Logs: até 6 meses"
+                    )
+
+                    PrivacySection(
+                        title: "8. Segurança",
                         content: "Implementamos autenticação Firebase, HTTPS e monitoramento de segurança."
                     )
                     

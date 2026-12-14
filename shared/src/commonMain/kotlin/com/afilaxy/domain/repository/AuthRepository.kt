@@ -20,7 +20,6 @@ interface AuthRepository {
     suspend fun getCurrentUser(): User?
     fun getCurrentUserId(): String?
     suspend fun updateFcmToken(token: String)
-    suspend fun updateUserLocation(latitude: Double, longitude: Double)
     fun observeAuthState(): Flow<User?>
     suspend fun sendPasswordResetEmail(email: String): Result<Unit>
     suspend fun sendEmailVerification(): Result<Unit>

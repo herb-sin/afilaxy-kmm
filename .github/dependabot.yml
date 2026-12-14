@@ -29,23 +29,15 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
       # Toolchain (Gradle, AGP, Kotlin) e bibliotecas atreladas à versão do Kotlin: fora da rotina.
-      # Kotlin 2.2 → 2.4 + AGP 9.1 → 9.5 + Gradle 9.3 → 9.8 transformam avisos de DSL obsoleta
-      # (android {}, kotlinOptions/jvmTarget) em erro de build — exige migração planejada do
-      # build.gradle.kts para o novo DSL do AGP 9 / compilerOptions, testada em Android e iOS.
-      # kotlinx-datetime 0.5 → 0.7 também quebra (Clock migrou para kotlin.time.Clock).
+      # A migração de dez/2026 já foi feita (Gradle 9.7, AGP 9.3, Kotlin 2.4), mas essas versões
+      # precisam subir juntas e ser testadas também no iOS, cujo workflow não roda em pull request.
       - dependency-name: "gradle-wrapper"
       - dependency-name: "com.android.*"
       - dependency-name: "org.jetbrains.kotlin.*"
       - dependency-name: "org.jetbrains.kotlin:*"
       - dependency-name: "org.jetbrains.kotlinx:*"
-      # Firebase KMM 2.1 → 2.7 acompanha o Kotlin e os pods do Firebase no iOS — vai junto da migração
+      # Firebase KMM acompanha o Kotlin e os pods do Firebase no iOS — sobe junto com eles
       - dependency-name: "dev.gitlive:*"
-      # Navigation 2.10+ (e o Lifecycle 2.11 que ela puxa) exige compileSdk 37, que o AGP 9.1 não
-      # suporta — também depende da migração do toolchain. Até lá, só correções da linha 2.9.x.
-      - dependency-name: "androidx.navigation:*"
-        versions: [">= 2.10.0"]
-      - dependency-name: "androidx.lifecycle:*"
-        versions: [">= 2.11.0"]
     groups:
       gradle-minor-patch:
         update-types: ["minor", "patch"]

@@ -22,6 +22,11 @@ export function roundToRegion(value: unknown): number | null {
     return rounded === 0 ? 0 : rounded; // evita -0
 }
 
+// O perfil (users) guarda alguma posição? Não deveria: ver onUserLocationUpdate.
+export function hasStoredPosition(user: Record<string, any> | undefined): boolean {
+    return ['latitude', 'longitude', 'geohash', 'locationUpdatedAt'].some((f) => user?.[f] != null);
+}
+
 // Primeiro nome, sem espaços extras e com tamanho limitado (o nome vem do cliente).
 export function firstName(name: unknown, fallback: string): string {
     const first = typeof name === 'string' ? name.trim().split(/\s+/)[0] : '';

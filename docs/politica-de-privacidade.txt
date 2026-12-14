@@ -1,5 +1,5 @@
 POLÍTICA DE PRIVACIDADE — AFILAXY
-Última atualização: novembro de 2026
+Última atualização: dezembro de 2026
 
 ================================================================================
 1. QUEM SOMOS
@@ -83,14 +83,27 @@ permitir acompanhamento histórico.
 
 --------------------------------------------------------------------------------
 
-2.6 GEOLOCALIZAÇÃO — durante emergências ativas
+2.6 GEOLOCALIZAÇÃO — emergências, Modo Ajudante e dados ambientais
 
 Dado                       | Quando coletado                    | Compartilhado com           | Retenção
 ---------------------------|------------------------------------|-----------------------------|---------------------------
-Localização precisa (GPS)  | Apenas durante pedido P2P ativo    | Somente com o Helper        | Não retida após
-                           |                                    | que aceitou o pedido        | encerramento da sessão
+Localização precisa (GPS)  | Ao criar um pedido de ajuda P2P    | Somente com o Helper        | Ao encerrar o pedido, é
+do solicitante             |                                    | que aceitou o pedido        | reduzida à região (~1 km)
+Localização aproximada     | Enquanto o pedido estiver ativo    | Usuários autenticados do    | Apagada ao encerrar
+do pedido (~100 m)         |                                    | app, sem o nome, para       | o pedido
+                           |                                    | avisar Helpers próximos     |
+Localização precisa        | Somente quando o solicitante ou o  | Somente com o outro         | Coordenadas apagadas ao
+enviada no chat            | Helper toca no botão para          | participante do chat        | encerrar o pedido; fica só
+                           | compartilhá-la, com pedido ativo   |                             | o aviso de que foi enviada
+Localização aproximada     | Enquanto o Modo Ajudante estiver   | Não é exibida; o            | Apagada ao desligar o
+do Helper (~100 m)         | ligado, inclusive em segundo plano | solicitante vê só o         | Modo Ajudante
+                           |                                    | primeiro nome e a           |
+                           |                                    | distância aproximada        |
 Localização aproximada     | Para consulta de AQI e clima       | WAQI e OpenMeteo            | Não armazenada
-(cidade/região)            |                                    | (sem ID individual)         | individualmente
+(~100 m)                   |                                    | (sem ID individual)         | individualmente
+
+Após o encerramento do pedido, a região aproximada (~1 km) permanece no histórico
+de pedidos do Usuário até a exclusão da conta.
 
 Ao registrar um pedido de ajuda, a AFILAXY também armazena junto ao pedido o
 contexto ambiental do local e momento da crise (temperatura, umidade, índice de
@@ -139,9 +152,11 @@ Dados anonimizados para pesquisa     | Pesquisa com garantia de anonimização
 A AFILAXY NÃO COMERCIALIZA dados pessoais de seus Usuários. O compartilhamento
 ocorre exclusivamente nas seguintes situações:
 
-I — Helper voluntário: durante emergência P2P ativa, o nome e a localização
-aproximada do solicitante são exibidos ao Helper que aceitou o pedido, pelo tempo
-de duração da sessão;
+I — Participantes da emergência: durante emergência P2P ativa, o nome e a
+localização do solicitante são compartilhados com o Helper que aceitou o pedido.
+Solicitante e Helper também podem, por decisão própria, enviar sua localização
+precisa um ao outro pelo chat. As coordenadas precisas deixam de estar disponíveis
+quando o pedido é encerrado (seção 2.6);
 
 II — Profissional de Saúde vinculado: dados de bem-estar do Usuário são
 compartilhados com o Profissional de Saúde cadastrado no Portal, mediante
@@ -165,15 +180,16 @@ Processador            | Finalidade                              | Dados transmi
 -----------------------|-----------------------------------------|----------------------
 Firebase / Google LLC  | Autenticação, banco de dados em nuvem, | Dados de conta,
                        | notificações push (FCM)                 | check-ins, perfil,
+                       |                                         | localização (seção 2.6),
                        |                                         | tokens de sessão
 WAQI                   | Dados de qualidade do ar (AQI)          | Localização aproximada
-(World Air Quality     |                                         | por cidade/região
+(World Air Quality     |                                         | (~100 m)
 Index)                 |                                         |
 OpenMeteo              | Dados meteorológicos                    | Localização aproximada
-                       |                                         | por cidade/região
+                       |                                         | (~100 m)
 
-Nenhum dos processadores recebe dados do Perfil Médico autodeclarado ou dados de
-localização precisa do Usuário.
+WAQI e OpenMeteo não recebem a identificação da conta, dados do Perfil Médico
+autodeclarado nem a localização precisa do Usuário.
 
 ================================================================================
 6. SEGURANÇA DAS INFORMAÇÕES
@@ -206,7 +222,9 @@ Dados de cadastro e perfil             | Vigência da conta + 5 anos após encer
 Perfil Médico autodeclarado            | Até revogação do consentimento ou
                                        | encerramento da conta
 Check-ins e Índice de Bem-Estar        | Pelo período de vigência da conta
-Geolocalização em tempo real           | Não retida após encerramento da sessão
+Localização precisa em emergências     | Até o encerramento do pedido
+Região do pedido de ajuda (~1 km)      | Até a exclusão da conta
+Localização do Modo Ajudante (~100 m)  | Até desligar o Modo Ajudante
 Dados de navegação e logs              | Até 6 meses
 Dados anonimizados para pesquisa       | Indefinidamente (não permitem identificação)
 

@@ -216,22 +216,6 @@ class AuthRepositoryImpl(
         .distinctUntilChangedBy { it?.uid }
     }
     
-    override suspend fun updateUserLocation(latitude: Double, longitude: Double) {
-        val firebaseUser = auth.currentUser ?: return
-        try {
-            firestore
-                .collection("users")
-                .document(firebaseUser.uid)
-                .update(mapOf(
-                    "latitude" to latitude,
-                    "longitude" to longitude,
-                    "locationUpdatedAt" to FieldValue.serverTimestamp
-                ))
-        } catch (e: Exception) {
-            Logger.e("AuthRepository", "Falha ao atualizar localização: ${e.message}", e)
-        }
-    }
-    
     override suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
         return try {
             auth.sendPasswordResetEmail(email)
