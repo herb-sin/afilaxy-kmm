@@ -6,19 +6,22 @@ on:
   workflow_dispatch:
     inputs:
       export_method:
-        description: 'Export method (ad-hoc, app-store, development)'
+        # app-store é o único método com perfil instalado no CI; os outros falham no Export IPA.
+        description: 'Export method (app-store, ad-hoc, development)'
         required: true
-        default: 'ad-hoc'
+        default: 'app-store'
         type: choice
         options:
-          - ad-hoc
           - app-store
+          - ad-hoc
           - development
 
 jobs:
   build-ios:
-    runs-on: macos-26  # Xcode 26 (iOS 26 SDK) — obrigatório a partir de 2026-04-29
-                       # A Apple exige iOS 26 SDK para uploads ao App Store Connect.
+    runs-on: xcode-27  # Imagem macOS 27 com Xcode 27.0, 27.1 e 27.2 (iOS 27 SDK).
+                       # A Apple passa a exigir o SDK do iOS 27 para uploads em abril de 2027.
+    # Uma execução normal leva ~20 min; o limite evita que um passo travado consuma horas de macOS.
+    timeout-minutes: 60
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -53,17 +56,21 @@ jobs:
       - name: Inject WAQI API token
         run: echo "WAQI_API_TOKEN=${{ secrets.WAQI_API_TOKEN }}" >> local.properties
 
-      # Seleciona explicitamente o Xcode 26 — a Apple passou a exigir o iOS 26 SDK
-      # para novos uploads ao App Store Connect a partir de abril de 2026.
-      - name: Select Xcode 26
+      # Fixa o Xcode 27.1, versão suportada pelo Kotlin 2.5.0. Se a imagem trocar as versões,
+      # usa o Xcode padrão dela, mas falha se não for um Xcode 27.
+      - name: Select Xcode 27
         run: |
-          # Use Xcode_26.0.1 if available, fall back to Xcode_26.0
-          if [ -d "/Applications/Xcode_26.0.1.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_26.0.1.app/Contents/Developer
+          if [ -d "/Applications/Xcode_27.1.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
           else
-            sudo xcode-select -s /Applications/Xcode_26.0.app/Contents/Developer
+            echo "⚠️  Xcode_27.1 não encontrado — usando o Xcode padrão da imagem"
           fi
-          echo "Xcode: $(xcodebuild -version | head -1)"
+          XCODE_VERSION=$(xcodebuild -version | head -1)
+          echo "Xcode: $XCODE_VERSION"
+          if [[ "$XCODE_VERSION" != "Xcode 27."* ]]; then
+            echo "❌ Esperado Xcode 27, encontrado: $XCODE_VERSION"
+            exit 1
+          fi
 
       - name: Generate KMM dummy framework
         run: ./gradlew :shared:generateDummyFramework --no-daemon -Pkotlin.native.ignoreDisabledTargets=true
@@ -214,10 +221,11 @@ jobs:
           echo "${{ secrets.APPLE_API_KEY }}" \
             > "/tmp/apple_api_keys/AuthKey_${{ secrets.APPLE_API_KEY_ID }}.p8"
 
-      # Xcode 26 separa o componente de plataforma iOS (iPhoneOS.platform) do Xcode.app base.
+      # Desde o Xcode 26 o componente de plataforma iOS (iPhoneOS.platform) é separado do Xcode.app.
       # -runFirstLaunch instala componentes essenciais; -downloadPlatform iOS baixa o SDK específico.
-      # Timeout de 10 min para o download; falha explícita se o SDK não estiver disponível após.
+      # Limite de 15 min para o download; falha explícita se o SDK não estiver disponível após.
       - name: Initialize Xcode SDKs
+        timeout-minutes: 15
         run: |
           sudo xcodebuild -runFirstLaunch 2>&1 || true
           # Inicializa o daemon CoreSimulator (necessário para xcodebuild -downloadPlatform)
@@ -254,6 +262,7 @@ jobs:
       # O archive com -allowProvisioningUpdates atualiza/baixa o perfil correto para disco.
       # Não usa -allowProvisioningUpdates no export (ativaria Cloud Signing — enterprise only).
       - name: Export IPA
+        timeout-minutes: 15
         run: |
           # Lê o método configurado no ExportOptions.plist para escolher o tipo de profile correto
           EXPORT_METHOD=$(/usr/libexec/PlistBuddy -c "Print :method" iosApp/ExportOptions.plist)
@@ -341,6 +350,7 @@ jobs:
       - name: Upload to TestFlight
         # Rodado à mão numa branch (Run workflow), só compila: o TestFlight recebe apenas o main.
         if: github.ref == 'refs/heads/main'
+        timeout-minutes: 20
         run: |
           # xcrun altool procura a chave em ~/.appstoreconnect/private_keys/
           mkdir -p ~/.appstoreconnect/private_keys
