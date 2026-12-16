@@ -6,6 +6,8 @@
 # Atualizações major de npm/Gradle são ignoradas na rotina mensal (ver "ignore" abaixo);
 # GitHub Actions mantêm major porque costumam trazer migrações exigidas pelo próprio GitHub (ex.: Node 24).
 # CocoaPods (iosApp/Podfile) não é suportado pelo Dependabot — revisar manualmente.
+# cooldown: só propõe versões publicadas há pelo menos 14 dias (regra do projeto para bibliotecas).
+# Atualizações de segurança não esperam o cooldown.
 version: 2
 updates:
   # Actions fixadas por SHA nos workflows — o Dependabot atualiza o SHA e o comentário da versão
@@ -13,6 +15,8 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 2
     groups:
       github-actions:
@@ -23,6 +27,8 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 2
     # Major fica fora da rotina mensal: pode quebrar compatibilidade e é feito manualmente
     ignore:
@@ -46,6 +52,8 @@ updates:
     directory: "/functions"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 2
     # Major fica fora da rotina mensal: pode quebrar compatibilidade e é feito manualmente
     ignore:
@@ -59,6 +67,8 @@ updates:
     directory: "/web-professional"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 2
     # Major fica fora da rotina mensal: pode quebrar compatibilidade e é feito manualmente
     ignore:
@@ -72,6 +82,8 @@ updates:
     directory: "/scripts"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 1
     # Major fica fora da rotina mensal: pode quebrar compatibilidade e é feito manualmente
     ignore:
