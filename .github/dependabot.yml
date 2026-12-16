@@ -29,8 +29,8 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
       # Toolchain (Gradle, AGP, Kotlin) e bibliotecas atreladas à versão do Kotlin: fora da rotina.
-      # A migração de dez/2026 já foi feita (Gradle 9.7, AGP 9.3, Kotlin 2.4), mas essas versões
-      # precisam subir juntas e ser testadas também no iOS, cujo workflow não roda em pull request.
+      # Hoje: Gradle 9.8.1, AGP 9.4.1 e Kotlin 2.5.0, os máximos que o Kotlin 2.5.0 suporta. Essas
+      # versões precisam subir juntas e ser testadas também no iOS, cujo workflow não roda em PR.
       - dependency-name: "gradle-wrapper"
       - dependency-name: "com.android.*"
       - dependency-name: "org.jetbrains.kotlin.*"
