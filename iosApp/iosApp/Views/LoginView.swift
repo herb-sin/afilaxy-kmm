@@ -12,6 +12,7 @@ struct LoginView: View {
 
     @State private var email = ""
     @State private var password = ""
+    @State private var showPassword = false
     @State private var showRegister = false
     @State private var resetSent = false
     @State private var resetError: String? = nil
@@ -26,114 +27,29 @@ struct LoginView: View {
     @State private var loginAttempted = false
 
     var body: some View {
-        let state = container.auth.state
         NavigationStack {
-            VStack(spacing: 24) {
-                Spacer()
-                Text("Afilaxy")
-                    .font(.system(size: 48, weight: .bold))
-                    .foregroundColor(.red)
-                    .onTapGesture(count: 5) { showLogs = true }
-                Text("A rede de quem tem asma")
-                    .font(.subheadline)
-                    .foregroundColor(.gray)
-                Spacer()
-
-                VStack(spacing: 16) {
-                    TextField("Email", text: $email)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.emailAddress)
-
-                    SecureField("Senha", text: $password)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-
-                    if let error = state?.error {
-                        Text(friendlyError(error)).foregroundColor(.red).font(.caption)
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(spacing: 24) {
+                        header
+                        formCard
+                        footer
                     }
-
-                    Button(action: login) {
-                        if state?.isLoading == true {
-                            ProgressView().progressViewStyle(CircularProgressViewStyle(tint: .white))
-                        } else {
-                            Text("Entrar").fontWeight(.semibold)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(Color.red)
-                    .foregroundColor(.white)
-                    .cornerRadius(10)
-                    .disabled(state?.isLoading == true || email.isBlank || password.isBlank)
-
-                    HStack {
-                        Rectangle().frame(height: 1).foregroundColor(Color(.systemGray4))
-                        Text("ou").font(.caption).foregroundColor(.secondary).fixedSize()
-                        Rectangle().frame(height: 1).foregroundColor(Color(.systemGray4))
-                    }
-
-                    Button(action: signInWithGoogle) {
-                        HStack(spacing: 8) {
-                            Text("G")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(.blue)
-                            Text("Entrar com Google")
-                                .fontWeight(.semibold)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(Color(.systemBackground))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(.systemGray3), lineWidth: 1))
-                    .cornerRadius(10)
-                    .disabled(state?.isLoading == true)
-
-                    Button(action: signInWithApple) {
-                        HStack(spacing: 8) {
-                            Image(systemName: "apple.logo")
-                                .font(.system(size: 18, weight: .medium))
-                            Text("Entrar com Apple")
-                                .fontWeight(.semibold)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(Color(.label))
-                    .foregroundColor(Color(.systemBackground))
-                    .cornerRadius(10)
-                    .disabled(state?.isLoading == true)
-
-                    Button { showRegister = true } label: {
-                        Text("Criar Conta").foregroundColor(.red)
-                    }
-
-                    // Esqueci minha senha
-                    Button(action: sendPasswordReset) {
-                        if isSendingReset {
-                            ProgressView()
-                        } else {
-                            Text("Esqueci minha senha")
-                                .font(.footnote)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    .disabled(isSendingReset)
-
-                    if resetSent {
-                        Text("✅ Email de redefinição enviado! Verifique sua caixa de entrada.")
-                            .font(.caption)
-                            .foregroundColor(.green)
-                            .multilineTextAlignment(.center)
-                    }
-                    if let err = resetError {
-                        Text(err).font(.caption).foregroundColor(.red).multilineTextAlignment(.center)
-                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 32)
+                    .frame(maxWidth: 480)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height)
                 }
-                .padding(.horizontal, 32)
-                Spacer()
+                .scrollDismissesKeyboard(.interactively)
             }
+            .background(
+                LinearGradient(
+                    colors: [Color.afiPrimary.opacity(0.10), Color.afiBackground],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+            )
             .navigationBarHidden(true)
             .sheet(isPresented: $showRegister) {
                 NavigationStack { RegisterView() }
@@ -168,6 +84,173 @@ struct LoginView: View {
                 container.auth.vm?.updateError(message: message)
             }
         }
+    }
+
+    // MARK: - Layout (mesmo desenho do Android: logo, frase, campos num cartão, links abaixo)
+
+    private var isLoading: Bool { container.auth.state?.isLoading == true }
+
+    private var header: some View {
+        VStack(spacing: 12) {
+            // 5 toques no logo abrem os logs de diagnóstico
+            Image("afilaxy-logo")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 96)
+                .accessibilityLabel("Afilaxy")
+                .onTapGesture(count: 5) { showLogs = true }
+            Text("A rede de quem tem asma")
+                .font(.body)
+                .foregroundColor(.afiOnSurfaceVariant)
+        }
+    }
+
+    private var formCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            fieldLabel("Email")
+            inputBox(icon: "envelope") {
+                TextField("seu@email.com", text: $email)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.emailAddress)
+                    .textContentType(.emailAddress)
+            }
+
+            fieldLabel("Senha")
+            inputBox(icon: "lock") {
+                Group {
+                    if showPassword {
+                        TextField("Digite sua senha", text: $password)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    } else {
+                        SecureField("Digite sua senha", text: $password)
+                    }
+                }
+                .textContentType(.password)
+                Button { showPassword.toggle() } label: {
+                    Image(systemName: showPassword ? "eye.slash" : "eye")
+                        .foregroundColor(.afiOnSurfaceVariant)
+                }
+                .accessibilityLabel(showPassword ? "Ocultar senha" : "Mostrar senha")
+            }
+
+            if let error = container.auth.state?.error {
+                Text(friendlyError(error))
+                    .font(.footnote)
+                    .foregroundColor(Color(.systemRed))
+            }
+
+            let canLogin = !email.isBlank && !password.isBlank
+            Button(action: login) {
+                Group {
+                    if isLoading {
+                        ProgressView().progressViewStyle(CircularProgressViewStyle(tint: .white))
+                    } else {
+                        Text("Entrar").fontWeight(.semibold)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(Color.afiPrimary)
+                .foregroundColor(.afiOnPrimary)
+                .cornerRadius(12)
+                .opacity(canLogin || isLoading ? 1 : 0.5)
+            }
+            .disabled(isLoading || !canLogin)
+            .padding(.top, 4)
+
+            HStack {
+                Rectangle().frame(height: 1).foregroundColor(Color(.separator))
+                Text("ou").font(.footnote).foregroundColor(.afiOnSurfaceVariant).fixedSize()
+                Rectangle().frame(height: 1).foregroundColor(Color(.separator))
+            }
+
+            Button(action: signInWithGoogle) {
+                socialLabel {
+                    Text("G")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(Color(hex: "#4285f4"))
+                    Text("Entrar com Google").fontWeight(.semibold)
+                }
+            }
+            .disabled(isLoading)
+
+            Button(action: signInWithApple) {
+                socialLabel {
+                    Image(systemName: "apple.logo")
+                        .font(.system(size: 18, weight: .medium))
+                    Text("Entrar com Apple").fontWeight(.semibold)
+                }
+            }
+            .disabled(isLoading)
+        }
+        .padding(20)
+        .background(Color.afiSurfaceContainerHigh)
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(.separator), lineWidth: 0.5))
+    }
+
+    private var footer: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 4) {
+                Text("Não tem uma conta?").foregroundColor(.afiOnSurfaceVariant)
+                Button { showRegister = true } label: {
+                    Text("Criar conta").fontWeight(.semibold).foregroundColor(.afiPrimaryText)
+                }
+            }
+            .font(.subheadline)
+
+            Button(action: sendPasswordReset) {
+                if isSendingReset {
+                    ProgressView()
+                } else {
+                    Text("Esqueci minha senha")
+                        .font(.footnote)
+                        .foregroundColor(.afiOnSurfaceVariant)
+                }
+            }
+            .disabled(isSendingReset)
+
+            if resetSent {
+                Text("✅ Email de redefinição enviado! Verifique sua caixa de entrada.")
+                    .font(.caption)
+                    .foregroundColor(Color(.systemGreen))
+                    .multilineTextAlignment(.center)
+            }
+            if let err = resetError {
+                Text(err).font(.caption).foregroundColor(Color(.systemRed)).multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    private func fieldLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(.afiOnSurface)
+            .padding(.bottom, -8)
+    }
+
+    private func inputBox<Content: View>(icon: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .foregroundColor(.afiOnSurfaceVariant)
+                .frame(width: 20)
+            content()
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 52)
+        .background(Color.afiSurface)
+        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(.systemGray3), lineWidth: 1))
+    }
+
+    private func socialLabel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 8) { content() }
+            .foregroundColor(.afiOnSurface)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Color.afiSurface)
+            .cornerRadius(12)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(.systemGray3), lineWidth: 1))
     }
 
     private func login() {
