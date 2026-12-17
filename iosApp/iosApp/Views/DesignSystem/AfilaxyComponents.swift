@@ -253,27 +253,46 @@ struct EmergencyButton: View {
     let isActive: Bool
     let action: () -> Void
     
+    // Vermelho chama para pedir ajuda; com um pedido ativo fica azul, porque indica um estado
+    // e não uma urgência para tocar (igual ao Android).
+    private var fillColor: Color { isActive ? .afiPrimary : .afiError }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: isActive ? "exclamationmark.triangle.fill" : "cross.circle.fill")
+                Image(systemName: "staroflife.fill")
                     .font(.title2)
                     .foregroundColor(.white)
-                
+
                 Text(title)
                     .font(.headline)
                     .fontWeight(.bold)
                     .foregroundColor(.white)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(isActive ? Color.afiStatusCritical : Color.afiError)
+            .frame(maxWidth: .infinity, minHeight: 72)
+            .background(fillColor)
             .cornerRadius(16)
-            .shadow(color: .afiError.opacity(0.3), radius: 8, x: 0, y: 4)
+            .shadow(color: fillColor.opacity(0.3), radius: 8, x: 0, y: 4)
         }
         .buttonStyle(PlainButtonStyle())
-        .scaleEffect(isActive ? 1.05 : 1.0)
-        .animation(.easeInOut(duration: 0.2), value: isActive)
+    }
+}
+
+// MARK: - Icon Box
+
+/// Ícone dentro de um quadrado arredondado azul-claro, usado nos cartões da Home (igual ao Android).
+struct IconBox: View {
+    let icon: String
+    var tint: Color = .afiPrimaryText
+    var background: Color = Color.afiPrimary.opacity(0.12)
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.title3)
+            .foregroundColor(tint)
+            .frame(width: 44, height: 44)
+            .background(background)
+            .cornerRadius(12)
     }
 }
 
@@ -289,9 +308,7 @@ struct ToggleCard: View {
     var body: some View {
         AfilaxyCard {
             HStack(spacing: 16) {
-                Image(systemName: icon)
-                    .font(.title2)
-                    .foregroundColor(isOn ? .afiSuccess : .afiTextSecondary)
+                IconBox(icon: icon, tint: isOn ? .afiPrimaryText : .afiTextSecondary)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
@@ -308,7 +325,7 @@ struct ToggleCard: View {
                 // labelsHidden: o rótulo serve só ao VoiceOver; visível, tomava o espaço do texto.
                 Toggle(title, isOn: $isOn)
                     .labelsHidden()
-                    .toggleStyle(SwitchToggleStyle(tint: .afiSuccess))
+                    .toggleStyle(SwitchToggleStyle(tint: .afiPrimary))
                     .onChange(of: isOn) { newValue in
                         onToggle(newValue)
                     }

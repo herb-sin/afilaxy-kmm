@@ -268,66 +268,44 @@ struct HomeView: View {
             hour: Int32(hour), morningDone: morningDoneDate == today, eveningDone: eveningDoneDate == today)
         if slot == .morning {
             // Matinal: humor, energia e sono (oculta se já respondido hoje)
-            Button {
-                navigationPath.append(AppRoute.checkIn("MORNING"))
-            } label: {
-                HStack(spacing: 14) {
-                    Text("💊")
-                        .font(.system(size: 36))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Check-in Matinal")
-                            .font(.subheadline.bold())
-                            .foregroundColor(.white)
-                        Text("Como foi sua noite e manhã?")
-                            .font(.caption)
-                            .foregroundColor(.white.opacity(0.8))
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .foregroundColor(.white.opacity(0.7))
-                }
-                .padding(16)
-                .background(
-                    LinearGradient(
-                        colors: [Color(hex: "#BF360C"), Color(hex: "#A06000")],
-                        startPoint: .leading, endPoint: .trailing
-                    )
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-            }
-            .buttonStyle(PlainButtonStyle())
+            checkInCardContent(icon: "sun.max.fill", title: "Check-in Matinal",
+                               subtitle: "Como foi sua noite e manhã?", type: "MORNING")
         } else if slot == .evening {
             // Noturno: pergunta sobre crise (oculta se já respondido hoje)
-            Button {
-                navigationPath.append(AppRoute.checkIn("EVENING"))
-            } label: {
-                HStack(spacing: 14) {
-                    Text("🌙")
-                        .font(.system(size: 36))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Check-in Noturno")
-                            .font(.subheadline.bold())
-                            .foregroundColor(.white)
-                        Text("Como foi seu dia?")
-                            .font(.caption)
-                            .foregroundColor(.white.opacity(0.8))
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .foregroundColor(.white.opacity(0.7))
-                }
-                .padding(16)
-                .background(
-                    LinearGradient(
-                        colors: [Color(red: 0.1, green: 0.14, blue: 0.49), Color(red: 0.16, green: 0.21, blue: 0.58)],
-                        startPoint: .leading, endPoint: .trailing
-                    )
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-            }
-            .buttonStyle(PlainButtonStyle())
+            checkInCardContent(icon: "moon.fill", title: "Check-in Noturno",
+                               subtitle: "Como foi seu dia?", type: "EVENING")
         }
         // 14h–18h ou check-in já feito hoje: não exibe card
+    }
+
+    private func checkInCardContent(icon: String, title: String, subtitle: String, type: String) -> some View {
+        Button {
+            navigationPath.append(AppRoute.checkIn(type))
+        } label: {
+            HStack(spacing: 14) {
+                IconBox(icon: icon, background: .afiSurface)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.bold())
+                        .foregroundColor(.afiOnSurface)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundColor(.afiOnSurfaceVariant)
+                }
+                Spacer()
+                Text("Responder")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.afiPrimaryText)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.afiSurface)
+                    .cornerRadius(12)
+            }
+            .padding(16)
+            .background(Color.afiPrimary.opacity(0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(PlainButtonStyle())
     }
 
     // MARK: - Fetch weekly stats (listener em tempo real)
@@ -402,7 +380,7 @@ struct HomeView: View {
         let isActive = state?.hasActiveEmergency == true
         
         return EmergencyButton(
-            title: isActive ? "Emergência Ativa" : "🆘 Solicitar Ajuda",
+            title: isActive ? "Emergência Ativa" : "Solicitar Ajuda",
             isActive: isActive
         ) {
             if isActive,
@@ -526,88 +504,114 @@ extension HomeView {
         return "ACT: \(act.score) pontos · \(act.level.label) · \(whenText)"
     }
 
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.headline)
+            .fontWeight(.bold)
+            .foregroundColor(.afiTextPrimary)
+            .padding(.leading, 4)
+    }
+
+    /// Acesso Rápido (Autocuidado e Comunidade) e Suporte Rápido, com o mesmo desenho do Android.
     private var supportLinksSection: some View {
-        AfilaxyCard {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Suporte Rápido")
-                    .font(.headline)
-                    .fontWeight(.bold)
-                    .foregroundColor(.afiTextPrimary)
-                
-                VStack(spacing: 8) {
-                    SupportLinkRow(
-                        title: "SAMU 192",
-                        subtitle: "Emergência médica",
-                        icon: "phone.fill",
-                        color: .afiError
-                    ) {
-                        if let url = URL(string: "tel://192") {
-                            UIApplication.shared.open(url)
-                        }
-                    }
-
-                    SupportLinkRow(
-                        title: "Protocolo de Crise",
-                        subtitle: "Passos para emergência",
-                        icon: "list.clipboard.fill",
-                        color: .afiWarning
-                    ) {
-                        navigationPath.append(AppRoute.help)
-                    }
-
-                    SupportLinkRow(
-                        title: "Relatório de Saúde",
-                        subtitle: "Compartilhar com seu médico",
-                        icon: "doc.text.fill",
-                        color: .afiPrimary
-                    ) {
-                        showReportExport = true
-                    }
-
-                    // Meu Controle — último ACT; a tela do ACT avisa ao refazer antes de 28 dias.
-                    SupportLinkRow(
-                        title: "Meu Controle",
-                        subtitle: meuControleSubtitle,
-                        icon: "chart.bar.doc.horizontal.fill",
-                        color: Color(hex: "#5E35B1")
-                    ) {
-                        navigationPath.append(AppRoute.actTest)
-                    }
-
-                    SupportLinkRow(title: "Como usar sua bombinha", subtitle: "Guia de dispositivos inalatórios (LEDAR/UFAL)",
-                                   icon: "lungs.fill", color: Color(hex: "#0288D1")) { navigationPath.append(AppRoute.inhalerGuide) }
-
-                    SupportLinkRow(
-                        title: "Farmácias 24h",
-                        subtitle: "Encontre medicamentos",
-                        icon: "cross.fill",
-                        color: .afiSuccess
-                    ) {
-                        showPharmacyMap = true
-                    }
-
-                    SupportLinkRow(
-                        title: "Autocuidado",
-                        subtitle: "Saúde e bem-estar",
-                        icon: "heart.text.square.fill",
-                        color: Color(hex: "#00897B")
-                    ) {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionTitle("Acesso Rápido")
+                HStack(spacing: 12) {
+                    quickAccessCard(title: "Autocuidado", subtitle: "Saúde e bem-estar",
+                                    icon: "figure.mind.and.body") {
                         navigationPath.append(AppRoute.autocuidado)
                     }
-
-                    SupportLinkRow(
-                        title: "Comunidade",
-                        subtitle: "Grupo no WhatsApp",
-                        icon: "person.3.fill",
-                        color: Color(hex: "#25D366")
-                    ) {
+                    quickAccessCard(title: "Comunidade", subtitle: "Grupo no WhatsApp",
+                                    icon: "person.3.fill") {
                         if let url = URL(string: "https://chat.whatsapp.com/BmSp54ER4hHBeow0KYCedL") {
                             UIApplication.shared.open(url)
                         }
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)  // os dois cartões com a mesma altura
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                sectionTitle("Suporte Rápido")
+                // Ícones no azul da marca; só o SAMU fica vermelho (emergência).
+                AfilaxyCard {
+                    VStack(spacing: 12) {
+                        SupportLinkRow(
+                            title: "SAMU 192",
+                            subtitle: "Emergência médica",
+                            icon: "phone.fill",
+                            color: Color(.systemRed)
+                        ) {
+                            if let url = URL(string: "tel://192") {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                        Divider()
+                        SupportLinkRow(
+                            title: "Protocolo de Crise",
+                            subtitle: "Passos para emergência",
+                            icon: "list.clipboard.fill",
+                            color: .afiPrimaryText
+                        ) {
+                            navigationPath.append(AppRoute.help)
+                        }
+                        Divider()
+                        SupportLinkRow(
+                            title: "Relatório de Saúde",
+                            subtitle: "Compartilhar com seu médico",
+                            icon: "doc.text.fill",
+                            color: .afiPrimaryText
+                        ) {
+                            showReportExport = true
+                        }
+                        Divider()
+                        // Meu Controle — último ACT; a tela do ACT avisa ao refazer antes de 28 dias.
+                        SupportLinkRow(
+                            title: "Meu Controle",
+                            subtitle: meuControleSubtitle,
+                            icon: "chart.bar.doc.horizontal.fill",
+                            color: .afiPrimaryText
+                        ) {
+                            navigationPath.append(AppRoute.actTest)
+                        }
+                        Divider()
+                        SupportLinkRow(title: "Como usar sua bombinha", subtitle: "Guia de dispositivos inalatórios (LEDAR/UFAL)",
+                                       icon: "lungs.fill", color: .afiPrimaryText) { navigationPath.append(AppRoute.inhalerGuide) }
+                        Divider()
+                        SupportLinkRow(
+                            title: "Farmácias 24h",
+                            subtitle: "Encontre medicamentos",
+                            icon: "cross.case.fill",
+                            color: .afiPrimaryText
+                        ) {
+                            showPharmacyMap = true
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private func quickAccessCard(title: String, subtitle: String, icon: String,
+                                 action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            AfilaxyCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    IconBox(icon: icon)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.subheadline.bold())
+                            .foregroundColor(.afiTextPrimary)
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundColor(.afiTextSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 

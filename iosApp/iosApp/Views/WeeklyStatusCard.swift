@@ -196,20 +196,20 @@ private struct StatusConfig {
         case -1:
             return StatusConfig(
                 icon: "lungs.fill",
-                gradientColors: [Color(hex: "#1A73E8"), Color(hex: "#0D47A1")],
+                gradientColors: [Color.afiGradientStart, Color.afiGradientEnd],
                 headline: "Carregando...",
                 body: "",
                 pillText: "",
-                shadowColor: Color(hex: "#1A73E8").opacity(0.35)
+                shadowColor: Color.afiGradientStart.opacity(0.35)
             )
         case 0:
             return StatusConfig(
                 icon: "checkmark.seal.fill",
-                gradientColors: [Color(hex: "#1976D2"), Color(hex: "#1565C0")],
+                gradientColors: [Color.afiGradientStart, Color.afiGradientEnd],
                 headline: "Essa semana você não precisou de ajuda.",
                 body: "Continue assim — cuidar-se no dia a dia faz a diferença.",
                 pillText: "0 pedidos esta semana",
-                shadowColor: Color(hex: "#1976D2").opacity(0.35)
+                shadowColor: Color.afiGradientStart.opacity(0.35)
             )
         case 1:
             return StatusConfig(

@@ -402,13 +402,17 @@ fun HomeScreenNew(
             }
         }
 
-        // Suporte Rápido — SAMU 192, Protocolo de Crise, Relatório de Saúde, Meu Controle, Guia de bombinha, Farmácias 24h, Autocuidado, Comunidade
+        // Acesso Rápido — Autocuidado e Comunidade em dois cartões
+        item {
+            HomeQuickAccessSection(onNavigateToAutocuidado = onNavigateToAutocuidado)
+        }
+
+        // Suporte Rápido — SAMU 192, Protocolo de Crise, Relatório de Saúde, Meu Controle, Guia de bombinha, Farmácias 24h
         item {
             HomeSupportLinksSection(
                 onNavigateToHelp = onNavigateToHelp,
                 onNavigateToPharmacyMap = onNavigateToPharmacyMap,
                 onNavigateToHealthReport = onNavigateToHealthReport,
-                onNavigateToAutocuidado = onNavigateToAutocuidado,
                 latestAct = actState.latestResult,
                 onNavigateToAct = onNavigateToAct,
                 onNavigateToInhalerGuide = onNavigateToInhalerGuide
@@ -592,12 +596,12 @@ private fun HomeWelcomeCard(
     // podem parecer mais "leves". Espelha WeeklyStatusCard.swift.
     val (gradientColors, headline, body) = when (weeklyCount) {
         -1 -> Triple(
-            listOf(Color(0xFF1A73E8), Color(0xFF0D47A1)),
+            listOf(BrandBlue, BrandBlueLight),
             "Carregando seu status...",
             ""
         )
         0 -> Triple(
-            listOf(Color(0xFF1976D2), Color(0xFF1565C0)),
+            listOf(BrandBlue, BrandBlueLight),
             "Essa semana você não precisou de ajuda.",
             "Continue assim — cuidar-se no dia a dia faz a diferença."
         )
@@ -724,17 +728,13 @@ private fun HomeWelcomeCard(
 @Composable
 private fun HomeCheckInCard(type: String, onNavigate: () -> Unit) {
     val isMorning = type == "MORNING"
-    val emoji = if (isMorning) "💊" else "🌙"
     val title = if (isMorning) "Check-in Matinal" else "Check-in Noturno"
     // Mesma pergunta que abre cada formulário (o matinal pergunta sobre humor, energia e sono).
     val subtitle = if (isMorning) "Como foi sua noite e manhã?" else "Como foi seu dia?"
     Surface(
         onClick = onNavigate,
         shape = RoundedCornerShape(16.dp),
-        color = if (isMorning)
-            MaterialTheme.colorScheme.tertiaryContainer
-        else
-            MaterialTheme.colorScheme.secondaryContainer,
+        color = MaterialTheme.colorScheme.primaryContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -742,14 +742,35 @@ private fun HomeCheckInCard(type: String, onNavigate: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(emoji, style = MaterialTheme.typography.headlineMedium)
+            HomeIconBox(
+                icon = if (isMorning) Icons.Default.WbSunny else Icons.Default.Bedtime,
+                background = MaterialTheme.colorScheme.surface
+            )
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
             }
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+                Text(
+                    text = "Responder",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Ícone dentro de um quadrado arredondado, como nos cartões da Home do iOS. */
+@Composable
+private fun HomeIconBox(icon: ImageVector, background: Color, tint: Color = MaterialTheme.colorScheme.primary) {
+    Surface(shape = RoundedCornerShape(12.dp), color = background, modifier = Modifier.size(44.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -848,12 +869,12 @@ private fun HomeHelperModeCard(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Favorite,
-                    contentDescription = null,
-                    tint = if (isHelperMode) MaterialTheme.colorScheme.error
-                           else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
+                // Azul, não vermelho: vermelho fica reservado para emergência e alertas.
+                HomeIconBox(
+                    icon = Icons.Default.Favorite,
+                    background = MaterialTheme.colorScheme.primaryContainer,
+                    tint = if (isHelperMode) MaterialTheme.colorScheme.primary
+                           else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Column {
                     Text(
@@ -887,6 +908,10 @@ private fun HomeHelperModeCard(
 // WhatsApp — grupo da comunidade
 // ---------------------------------------------------------------------------
 
+// Azul da marca (#00628F) e o tom seguinte do degradê, iguais aos do iOS (afiGradientStart/End).
+private val BrandBlue = Color(0xFF00628F)
+private val BrandBlueLight = Color(0xFF007CB4)
+
 private const val WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/BmSp54ER4hHBeow0KYCedL"
 
 private fun openWhatsAppGroup(context: android.content.Context) {
@@ -896,7 +921,75 @@ private fun openWhatsAppGroup(context: android.content.Context) {
 }
 
 // ---------------------------------------------------------------------------
-// Suporte Rápido — SAMU 192, Protocolo de Crise, Relatório de Saúde, Meu Controle, Guia de bombinha, Farmácias 24h, Autocuidado, Comunidade
+// Acesso Rápido — Autocuidado e Comunidade
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun HomeSectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun HomeQuickAccessSection(onNavigateToAutocuidado: () -> Unit) {
+    val context = LocalContext.current
+    Column {
+        HomeSectionTitle("Acesso Rápido")
+        // IntrinsicSize.Min + fillMaxHeight: os dois cartões ficam com a mesma altura
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.height(IntrinsicSize.Min)
+        ) {
+            HomeQuickAccessCard(
+                title = "Autocuidado",
+                subtitle = "Saúde e bem-estar",
+                icon = Icons.Default.SelfImprovement,
+                onClick = onNavigateToAutocuidado,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+            HomeQuickAccessCard(
+                title = "Comunidade",
+                subtitle = "Grupo no WhatsApp",
+                icon = Icons.Default.Groups,
+                onClick = { openWhatsAppGroup(context) },
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeQuickAccessCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            HomeIconBox(icon = icon, background = MaterialTheme.colorScheme.primaryContainer)
+            Column {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Suporte Rápido — SAMU 192, Protocolo de Crise, Relatório de Saúde, Meu Controle, Guia de bombinha, Farmácias 24h
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -904,97 +997,78 @@ private fun HomeSupportLinksSection(
     onNavigateToHelp: () -> Unit,
     onNavigateToPharmacyMap: () -> Unit,
     onNavigateToHealthReport: () -> Unit,
-    onNavigateToAutocuidado: () -> Unit,
     latestAct: com.afilaxy.domain.model.AsthmaControlTestResult?,
     onNavigateToAct: () -> Unit,
     onNavigateToInhalerGuide: () -> Unit
 ) {
     val context = LocalContext.current
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = "Suporte Rápido",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            HomeSupportLinkRow(
-                title = "SAMU 192",
-                subtitle = "Emergência médica",
-                icon = Icons.Default.Phone,
-                color = Color(0xFFC62828)
-            ) {
-                val uri = Uri.parse("tel:192")
-                context.startActivity(Intent(Intent.ACTION_DIAL, uri))
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            HomeSupportLinkRow(
-                title = "Protocolo de Crise",
-                subtitle = "Passos para emergência",
-                icon = Icons.AutoMirrored.Filled.List,
-                color = Color(0xFFF4A825),
-                onClick = onNavigateToHelp
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            HomeSupportLinkRow(
-                title = "Relatório de Saúde",
-                subtitle = "Compartilhar com seu médico",
-                icon = Icons.Default.Description,
-                color = Color(0xFF00628F),
-                onClick = onNavigateToHealthReport
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            // Meu Controle — último ACT e histórico. Abre a tela do ACT, que avisa
-            // antes de refazer com menos de 28 dias (janela de 4 semanas do teste).
-            HomeSupportLinkRow(
-                title = "Meu Controle",
-                subtitle = latestAct?.let { act ->
-                    val days = ((System.currentTimeMillis() - act.timestamp) / (24L * 60 * 60 * 1000)).toInt().coerceAtLeast(0)
-                    val whenText = when (days) { 0 -> "hoje"; 1 -> "ontem"; else -> "há $days dias" }
-                    "ACT: ${act.score} pontos · ${act.level.label} · $whenText"
-                } ?: "Teste de Controle da Asma",
-                icon = Icons.Default.Assessment,
-                color = Color(0xFF5E35B1),
-                onClick = onNavigateToAct
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            // Guia do LEDAR/UFAL: só link + crédito de autoria (ver InhalerGuideScreen.kt)
-            HomeSupportLinkRow(
-                title = "Como usar sua bombinha",
-                subtitle = "Guia de dispositivos inalatórios (LEDAR/UFAL)",
-                icon = Icons.Default.Air,
-                color = Color(0xFF0288D1),
-                onClick = onNavigateToInhalerGuide
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            HomeSupportLinkRow(
-                title = "Farmácias 24h",
-                subtitle = "Encontre medicamentos",
-                icon = Icons.Default.Add,
-                color = Color(0xFF2E7D32)
-            ) {
-                onNavigateToPharmacyMap()
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            HomeSupportLinkRow(
-                title = "Autocuidado",
-                subtitle = "Saúde e bem-estar",
-                icon = Icons.Default.Healing,
-                color = Color(0xFF00897B),
-                onClick = onNavigateToAutocuidado
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            HomeSupportLinkRow(
-                title = "Comunidade",
-                subtitle = "Grupo no WhatsApp",
-                icon = Icons.Default.Group,
-                color = Color(0xFF25D366)
-            ) {
-                openWhatsAppGroup(context)
+    // Ícones no azul da marca; só o SAMU fica vermelho (emergência).
+    val iconColor = MaterialTheme.colorScheme.primary
+    Column {
+        HomeSectionTitle("Suporte Rápido")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                HomeSupportLinkRow(
+                    title = "SAMU 192",
+                    subtitle = "Emergência médica",
+                    icon = Icons.Default.Phone,
+                    color = MaterialTheme.colorScheme.error
+                ) {
+                    val uri = Uri.parse("tel:192")
+                    context.startActivity(Intent(Intent.ACTION_DIAL, uri))
+                }
+                HorizontalDivider()
+                HomeSupportLinkRow(
+                    title = "Protocolo de Crise",
+                    subtitle = "Passos para emergência",
+                    icon = Icons.AutoMirrored.Filled.List,
+                    color = iconColor,
+                    onClick = onNavigateToHelp
+                )
+                HorizontalDivider()
+                HomeSupportLinkRow(
+                    title = "Relatório de Saúde",
+                    subtitle = "Compartilhar com seu médico",
+                    icon = Icons.Default.Description,
+                    color = iconColor,
+                    onClick = onNavigateToHealthReport
+                )
+                HorizontalDivider()
+                // Meu Controle — último ACT e histórico. Abre a tela do ACT, que avisa
+                // antes de refazer com menos de 28 dias (janela de 4 semanas do teste).
+                HomeSupportLinkRow(
+                    title = "Meu Controle",
+                    subtitle = latestAct?.let { act ->
+                        val days = ((System.currentTimeMillis() - act.timestamp) / (24L * 60 * 60 * 1000)).toInt().coerceAtLeast(0)
+                        val whenText = when (days) { 0 -> "hoje"; 1 -> "ontem"; else -> "há $days dias" }
+                        "ACT: ${act.score} pontos · ${act.level.label} · $whenText"
+                    } ?: "Teste de Controle da Asma",
+                    icon = Icons.Default.Assessment,
+                    color = iconColor,
+                    onClick = onNavigateToAct
+                )
+                HorizontalDivider()
+                // Guia do LEDAR/UFAL: só link + crédito de autoria (ver InhalerGuideScreen.kt)
+                HomeSupportLinkRow(
+                    title = "Como usar sua bombinha",
+                    subtitle = "Guia de dispositivos inalatórios (LEDAR/UFAL)",
+                    icon = Icons.Default.Air,
+                    color = iconColor,
+                    onClick = onNavigateToInhalerGuide
+                )
+                HorizontalDivider()
+                HomeSupportLinkRow(
+                    title = "Farmácias 24h",
+                    subtitle = "Encontre medicamentos",
+                    icon = Icons.Default.LocalPharmacy,
+                    color = iconColor
+                ) {
+                    onNavigateToPharmacyMap()
+                }
             }
         }
     }
@@ -1012,7 +1086,7 @@ private fun HomeSupportLinkRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
