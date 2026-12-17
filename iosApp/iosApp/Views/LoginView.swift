@@ -167,9 +167,10 @@ struct LoginView: View {
 
             Button(action: signInWithGoogle) {
                 socialLabel {
-                    Text("G")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(Color(hex: "#4285f4"))
+                    Image("google-g")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 18, height: 18)
                     Text("Entrar com Google").fontWeight(.semibold)
                 }
             }
