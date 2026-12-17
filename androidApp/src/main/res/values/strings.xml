@@ -7,7 +7,7 @@
     <string name="firebase_project_id" translatable="false">placeholder</string>
     
     <!-- Login -->
-    <string name="login_title">Bem-vindo ao Afilaxy</string>
+    <string name="login_tagline">A rede de quem tem asma</string>
     <string name="login_email">Email</string>
     <string name="login_password">Senha</string>
     <string name="login_button">Entrar</string>

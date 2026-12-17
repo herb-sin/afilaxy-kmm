@@ -9,6 +9,13 @@ extension Color {
     static let afiPrimaryContainer = Color(hex: "#007cb4")
     static let afiOnPrimary = Color.white
     static let afiOnPrimaryContainer = Color.white
+    /// Azul da marca para textos e links: #00628f no claro e #8dcdff no escuro (o mesmo do
+    /// Android), porque o azul escuro some sobre o fundo preto.
+    static let afiPrimaryText = Color(UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0x8d / 255, green: 0xcd / 255, blue: 0xff / 255, alpha: 1)
+            : UIColor(red: 0x00 / 255, green: 0x62 / 255, blue: 0x8f / 255, alpha: 1)
+    })
     
     // MARK: - Secondary Colors
     static let afiSecondary = Color(hex: "#525f74")
