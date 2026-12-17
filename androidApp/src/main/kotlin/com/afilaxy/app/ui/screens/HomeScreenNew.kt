@@ -269,9 +269,16 @@ fun HomeScreenNew(
     // Rola até o card do passo atual; reage também quando a posição dele muda porque
     // outro card (risco, pós-crise, check-in) apareceu acima durante o carregamento.
     val coachTargetIndex = coachState.targets.getOrNull(coachState.currentStep)?.lazyListIndex
+    // Ao terminar o tour ("Entendi" ou "Pular"), volta ao topo: o último passo deixava a Home
+    // parada no meio da lista, no Modo Ajudante.
+    var tourWasActive by remember { mutableStateOf(false) }
     LaunchedEffect(coachState.isActive, coachTargetIndex) {
         if (coachState.isActive && coachTargetIndex != null) {
+            tourWasActive = true
             coachState.listState.animateScrollToItem(coachTargetIndex)
+        } else if (!coachState.isActive && tourWasActive) {
+            tourWasActive = false
+            coachState.listState.animateScrollToItem(0)
         }
     }
 

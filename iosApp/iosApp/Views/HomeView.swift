@@ -5,6 +5,9 @@ import FirebaseAuth
 import shared
 
 struct HomeView: View {
+    /// Âncora do topo da Home, usada para voltar ao início quando o tour termina.
+    private static let topScrollID = "homeTop"
+
     @EnvironmentObject var container: AppContainer
     @Environment(\.dismiss) private var dismiss
     @Binding var navigationPath: NavigationPath  // recebe homeNavigationPath do ContentView
@@ -64,6 +67,7 @@ struct HomeView: View {
             LazyVStack(spacing: 20) {
                 // Hero Section
                 heroSection
+                    .id(Self.topScrollID)
 
                 // Risk Widget — visível apenas se localização disponível
                 if riskLocation != nil || container.risk.state?.isLoading == true {
@@ -129,6 +133,12 @@ struct HomeView: View {
         .onChange(of: coachState.pendingScrollID) { id in
             guard let id else { return }
             withAnimation { scrollProxy.scrollTo(id, anchor: .center) }
+        }
+        // Ao terminar o tour ("Entendi" ou "Pular"), volta ao topo: o último passo deixava a
+        // Home parada no meio da lista, no Modo Ajudante.
+        .onChange(of: coachState.isActive) { active in
+            guard !active else { return }
+            withAnimation { scrollProxy.scrollTo(Self.topScrollID, anchor: .top) }
         }
         .background(Color.afiBackground)
         .navigationBarTitleDisplayMode(.inline)
