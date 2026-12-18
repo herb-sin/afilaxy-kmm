@@ -44,7 +44,11 @@ final class HomeCoachMarkState: ObservableObject {
         currentTarget.flatMap { bounds[$0.id] }
     }
 
+    /// Durante o tour, avisa a tela a cada mudança: o recorte acompanha o alvo se a lista
+    /// rolar ou se um card carregar depois e empurrar o alvo. Fora do tour, não redesenha nada.
     func reportBounds(id: String, rect: CGRect) {
+        guard bounds[id] != rect else { return }
+        if isActive { objectWillChange.send() }
         bounds[id] = rect
     }
 
@@ -56,10 +60,16 @@ final class HomeCoachMarkState: ObservableObject {
         bounds = [:]
     }
 
+    /// Espera a Home terminar de montar antes de rolar: pedida no mesmo instante em que a tela
+    /// aparece, a rolagem não acontecia e o "Solicitar Ajuda" ficava atrás da barra de abas.
     func start() {
         guard !targets.isEmpty else { return }
         isActive = true
-        probe(from: 0)
+        Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard isActive else { return }
+            probe(from: 0)
+        }
     }
 
     func dismiss() {

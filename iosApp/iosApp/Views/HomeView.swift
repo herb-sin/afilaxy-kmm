@@ -285,13 +285,15 @@ struct HomeView: View {
             HStack(spacing: 14) {
                 IconBox(icon: icon, background: .afiSurface)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    // Hífen que não quebra: com letra grande, saía "Check-" numa linha e "in" na outra.
+                    Text(title.replacingOccurrences(of: "-", with: "\u{2011}"))
                         .font(.subheadline.bold())
                         .foregroundColor(.afiOnSurface)
                     Text(subtitle)
                         .font(.caption)
                         .foregroundColor(.afiOnSurfaceVariant)
                 }
+                .layoutPriority(1)
                 Spacer()
                 Text("Responder")
                     .font(.subheadline.weight(.semibold))
