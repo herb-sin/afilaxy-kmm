@@ -293,9 +293,10 @@ struct HomeView: View {
                         .font(.caption)
                         .foregroundColor(.afiOnSurfaceVariant)
                 }
-                .layoutPriority(1)
                 Spacer()
+                // Tamanho fixo: o texto ao lado quebra entre palavras, nunca o "Responder" letra a letra.
                 Text("Responder")
+                    .fixedSize()
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.afiPrimaryText)
                     .padding(.horizontal, 14)
