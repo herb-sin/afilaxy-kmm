@@ -155,9 +155,9 @@ Fora da equipe de pesquisa, são divulgados somente resultados agregados, sem
 identificação individual.
 
 Recusar ou revogar não altera o acesso ao aplicativo. A revogação pode ser feita a
-qualquer momento, no Android em Perfil > Privacidade e conta e no iOS em
-Configurações > Privacidade, e impede o uso dos dados em novas extrações. O Usuário
-também pode pedir a eliminação dos dados já extraídos pelo canal da seção 12.
+qualquer momento no aplicativo, em Perfil > Configurações e privacidade >
+Privacidade, e impede o uso dos dados em novas extrações. O Usuário também pode
+pedir a eliminação dos dados já extraídos pelo canal da seção 12.
 
 ================================================================================
 3. BASE LEGAL PARA O TRATAMENTO
@@ -314,6 +314,24 @@ solicitação ao canal de atendimento indicado na seção 12:
   tratamento anterior.
 
 Responderemos às solicitações em até 15 (quinze) dias úteis.
+
+11.1 Exclusão da Conta
+
+O Usuário pode excluir a própria conta a qualquer momento no aplicativo, em
+Perfil > Configurações e privacidade > Excluir conta. A exclusão é imediata e
+apaga o login, o perfil, o Perfil Médico, os check-ins, os Testes de Controle da
+Asma, o histórico de risco, os pedidos de ajuda e suas conversas, as avaliações e
+a foto de perfil. Nos atendimentos em que o Usuário foi Helper, o registro
+permanece no histórico de quem pediu ajuda, sem o nome e sem as mensagens do
+Usuário. Uma assinatura de profissional ativa é cancelada.
+
+Quem não tiver acesso ao aplicativo pode pedir a exclusão pelo canal da seção 12,
+conforme as instruções em afilaxy.com/excluir-conta.
+
+Após a exclusão, permanecem apenas os registros técnicos (logs), por até 6 meses;
+os dados pseudonimizados já separados para pesquisa, se o Usuário a tiver
+autorizado, até o pedido de eliminação (seção 2.10); e as estatísticas
+anonimizadas e agregadas.
 
 ================================================================================
 12. ENCARREGADO (DPO) E CANAIS DE ATENDIMENTO
