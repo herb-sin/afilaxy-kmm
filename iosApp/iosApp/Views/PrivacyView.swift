@@ -58,7 +58,14 @@ struct PrivacyView: View {
                     
                     PrivacySection(
                         title: "6. Seus Direitos",
-                        content: "Você pode acessar, corrigir, excluir ou exportar seus dados a qualquer momento."
+                        content: """
+                            Você pode acessar, corrigir ou exportar seus dados a qualquer momento.
+
+                            Para excluir sua conta: Perfil > Configurações e privacidade > Excluir Conta. \
+                            A exclusão é imediata. Ficam só logs (até 6 meses), dados de pesquisa já \
+                            separados (se você autorizou) e totais que não identificam ninguém. Sem acesso \
+                            ao app? Veja afilaxy.com/excluir-conta.
+                            """
                     )
 
                     Button("Exportar meus dados") { showExportData = true }
@@ -93,7 +100,7 @@ struct PrivacyView: View {
                             por isso só são usados com a sua autorização. Para mapas e publicações, saem apenas \
                             totais, sem identificar ninguém.
 
-                            Você pode revogar a qualquer momento em Configurações > Privacidade e pedir a \
+                            Você pode revogar a qualquer momento em Perfil > Configurações e privacidade > Privacidade e pedir a \
                             eliminação do que já foi separado para pesquisa pelo e-mail afilaxy@gmail.com.
                             """
                     )
