@@ -33,8 +33,9 @@ struct RegisterView: View {
             if !passwordsMatch && !confirmPassword.isEmpty {
                 Section { Text("As senhas não coincidem").foregroundColor(.red).font(.caption) }
             }
+            // O AuthViewModel já entrega a mensagem pronta em português, sem detalhe técnico.
             if let error = state?.error {
-                Section { Text(friendlyError(error)).foregroundColor(.red).font(.caption) }
+                Section { Text(error).foregroundColor(.red).font(.caption) }
             }
             Section {
                 Button(action: register) {
@@ -54,6 +55,10 @@ struct RegisterView: View {
             }
         }
         .onAppear {
+            container.auth.vm?.clearError()
+        }
+        // Sem isso o erro do cadastro reaparece na tela de login como "Erro ao entrar".
+        .onDisappear {
             container.auth.vm?.clearError()
         }
         .onReceive(container.auth.$state) { s in
@@ -79,14 +84,6 @@ struct RegisterView: View {
 
     private func register() {
         container.auth.vm?.onRegister(email: email, password: password, name: name)
-    }
-
-    private func friendlyError(_ raw: String) -> String {
-        if raw.contains("email-already-in-use") || raw.contains("already in use") { return "Este e-mail já está cadastrado." }
-        if raw.contains("badly formatted") || raw.contains("invalid-email") { return "E-mail inválido." }
-        if raw.contains("weak-password") || raw.contains("weak password") { return "Senha muito fraca. Use ao menos 6 caracteres." }
-        if raw.contains("network") || raw.contains("Network") { return "Sem conexão. Verifique sua internet." }
-        return "Erro ao criar conta. Tente novamente."
     }
 }
 

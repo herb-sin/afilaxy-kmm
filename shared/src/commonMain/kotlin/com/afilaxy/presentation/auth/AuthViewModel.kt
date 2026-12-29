@@ -241,8 +241,10 @@ class AuthViewModel(
         return when {
             exception.message?.contains("INVALID_LOGIN_CREDENTIALS") == true -> 
                 "Email ou senha incorretos"
-            exception.message?.contains("EMAIL_EXISTS") == true -> 
-                "Este email já está cadastrado"
+            // REST devolve EMAIL_EXISTS; os SDKs do Android e do iOS, "...already in use..."
+            exception.message?.contains("EMAIL_EXISTS") == true ||
+                exception.message?.contains("already in use", ignoreCase = true) == true ->
+                "Este e-mail já está cadastrado. Entre com ele ou use \"Esqueci minha senha\"."
             exception.message?.contains("WEAK_PASSWORD") == true -> 
                 "Senha muito fraca. Use no mínimo 8 caracteres"
             exception.message?.contains("INVALID_EMAIL") == true -> 

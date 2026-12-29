@@ -59,6 +59,13 @@ fun RegisterScreen(
                       passwordValid && 
                       passwordsMatch
     
+    // O AuthViewModel é compartilhado: sem limpar, o erro de uma tentativa anterior
+    // reaparece ao voltar para esta tela.
+    DisposableEffect(Unit) {
+        viewModel.clearError()
+        onDispose { viewModel.clearError() }
+    }
+
     // Navega para tela de verificação de email quando registro for bem-sucedido
     LaunchedEffect(state.isAuthenticated) {
         if (state.isAuthenticated) {
