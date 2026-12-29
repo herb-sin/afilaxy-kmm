@@ -391,6 +391,33 @@ export const onEmergencyCreated = onDocumentCreated(
                 return;
             }
 
+            // Lista de quem pode aceitar este pedido (firestore.rules confere no aceite).
+            // Gravada antes do push, para que quem tocar na notificação já esteja nela.
+            // Inclui também quem não tem token: pode ver o pedido pela tela do Modo Ajudante.
+            // Na transação, um cancelamento que chegue agora espera a gravação e depois
+            // dispara onEmergencyRequestWrite, que apaga a lista (nada fica para trás).
+            const db = getFirestore();
+            const emergencyRef = snap.ref;
+            let stillWaiting = true;
+            try {
+                stillWaiting = await db.runTransaction(async (tx) => {
+                    const latest = (await tx.get(emergencyRef)).data();
+                    if (latest?.status !== 'waiting' || latest?.active !== true) return false;
+                    tx.set(db.collection('emergency_candidates').doc(emergencyId), {
+                        helperIds: nearbyHelpers.map((helper) => helper.id),
+                        createdAt: FieldValue.serverTimestamp(),
+                    });
+                    return true;
+                });
+            } catch (e) {
+                // Falha passageira do Firestore não pode impedir o aviso de uma crise real.
+                console.error(`Falha ao gravar emergency_candidates/${emergencyId} — notificando assim mesmo:`, e);
+            }
+            if (!stillWaiting) {
+                console.warn(`Emergência ${emergencyId} saiu de 'waiting' antes do aviso — sem notificação`);
+                return;
+            }
+
             // Token do próprio requester: um mesmo aparelho pode ter ficado registrado em
             // outra conta (troca de conta sem limpeza do token) — nunca notificar o aparelho
             // de quem pediu ajuda, mesmo que o token esteja gravado no perfil de um helper.
@@ -1026,6 +1053,10 @@ export const weeklyRiskAlert = onSchedule(
 // CONSULTA CRM
 // ============================================
 
+// Limite de validateCrm por conta: 30 consultas por dia, com 3 s entre elas.
+const CRM_MAX_PER_DAY = 30;
+const CRM_MIN_INTERVAL_MS = 3_000;
+
 /**
  * Consulta dados de um médico pelo CRM + UF na API pública do CFM.
  * Requer autenticação — previne scraping anônimo.
@@ -1043,6 +1074,10 @@ export const validateCrm = onCall(async (request) => {
     if (!crm || !uf) {
         throw new HttpsError('invalid-argument', 'crm e uf são obrigatórios');
     }
+
+    // Cada chamada consulta a API do CFM: limite por conta contra consulta em massa.
+    // Folgado para quem digita errado e tenta de novo.
+    await enforceRateLimit(request.auth.uid, 'validateCrm', CRM_MAX_PER_DAY, CRM_MIN_INTERVAL_MS);
 
     try {
         const url = `https://sistemas.cfm.org.br/api/medicos/consulta?crm=${crm}&uf=${uf}`;
@@ -1225,15 +1260,22 @@ export const onEmergencyRequestWrite = onDocumentWritten(
 
         const emergencyId = event.params.emergencyId;
         const pingRef = getFirestore().collection('emergency_pings').doc(emergencyId);
+        const candidatesRef = getFirestore().collection('emergency_candidates').doc(emergencyId);
 
         // emergency_requests nunca é deletado via regras (allow delete: if false),
         // mas mantemos o espelho consistente caso isso mude ou ocorra via console.
         if (!change.after.exists) {
             await pingRef.delete().catch(() => {});
+            await candidatesRef.delete().catch(() => {});
             return;
         }
 
         const after = change.after.data()!;
+
+        // A lista de ajudantes só serve para o aceite: aceito, cancelado ou vencido, sai.
+        if (after.status !== 'waiting' || after.active !== true) {
+            await candidatesRef.delete().catch(() => {});
+        }
 
         // Encerrada: qualquer autenticado lê emergency_pings, então o ping não pode virar um
         // histórico de quem teve crise, onde e quando. Fica só o que as telas abertas ainda
@@ -1603,7 +1645,16 @@ export const deleteAccount = onCall({ timeoutSeconds: 540, memory: '512MiB' }, a
         const snap = await db.collection(collection).where(field, '==', uid).get();
         snap.docs.forEach((d) => markDelete(d.ref));
     }
-    markDelete(db.collection('rate_limits').doc(`getNearbyHelpers_${uid}`));
+    for (const action of ['getNearbyHelpers', 'emergencyCreate', 'validateCrm']) {
+        markDelete(db.collection('rate_limits').doc(`${action}_${uid}`));
+    }
+    // Pedidos de outras pessoas em que o usuário estava na lista de ajudantes próximos:
+    // sai só ele, para os outros ajudantes continuarem podendo aceitar.
+    const asCandidate = await db.collection('emergency_candidates')
+        .where('helperIds', 'array-contains', uid).get();
+    // Fora do lote: a lista pode sumir agora (pedido aceito) e isso não pode travar a exclusão.
+    await Promise.all(asCandidate.docs.map((d) =>
+        d.ref.update({ helperIds: FieldValue.arrayRemove(uid) }).catch(() => {})));
 
     await commitInBatches(deletes, updates);
 
