@@ -107,9 +107,12 @@ service cloud.firestore {
             && activeOnlyTurnsOff())
           // Helper a aceitar: status waiting → matched, campos restritos.
           // Quem pediu ajuda nunca pode aceitar o próprio pedido (o iOS aceitava).
+          // Só quem a Cloud Function onEmergencyCreated escolheu como ajudante próximo
+          // (lista em /emergency_candidates, gravada só pelo Admin SDK) pode aceitar.
           || (resource.data.status == 'waiting'
               && resource.data.active == true
               && request.auth.uid != resource.data.requesterId
+              && request.auth.uid in get(/databases/$(database)/documents/emergency_candidates/$(emergencyId)).data.helperIds
               && request.resource.data.helperId == request.auth.uid
               && request.resource.data.status == 'matched'
               && request.resource.data.diff(resource.data).affectedKeys()
@@ -126,6 +129,12 @@ service cloud.firestore {
     match /emergency_pings/{emergencyId} {
       allow read: if isAuthenticated();
       allow write: if false; // só a Cloud Function (Admin SDK) escreve aqui
+    }
+
+    // Ajudantes próximos escolhidos pela Cloud Function onEmergencyCreated para cada pedido.
+    // Lida só pelas regras (aceite acima) e apagada quando o pedido sai de 'waiting'.
+    match /emergency_candidates/{emergencyId} {
+      allow read, write: if false;
     }
 
     // Health professionals collection (usado pelo app KMM)
