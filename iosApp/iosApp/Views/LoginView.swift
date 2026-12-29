@@ -213,7 +213,7 @@ struct LoginView: View {
             .disabled(isSendingReset)
 
             if resetSent {
-                Text("✅ Email de redefinição enviado! Verifique sua caixa de entrada.")
+                Text("✅ E-mail de redefinição enviado! Veja sua caixa de entrada e, se não achar, a de spam.")
                     .font(.caption)
                     .foregroundColor(Color(.systemGreen))
                     .multilineTextAlignment(.center)

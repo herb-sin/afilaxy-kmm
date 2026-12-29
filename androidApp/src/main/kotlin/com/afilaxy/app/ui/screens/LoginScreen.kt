@@ -426,7 +426,7 @@ fun LoginScreen(
                         )
                     ) {
                         Text(
-                            text = "✅ Email de redefinição enviado! Verifique sua caixa de entrada.",
+                            text = "✅ E-mail de redefinição enviado! Veja sua caixa de entrada e, se não achar, a de spam.",
                             modifier = Modifier.padding(12.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
