@@ -278,6 +278,7 @@ class EmergencyViewModel(
             _state.update { EmergencyState() }
             // Limpa sets de sessão — evita dados da conta anterior vazarem para a próxima
             _notifiedEmergencyIds.clear()
+            _declinedEmergencyIds.clear()
             statusObserverJob?.cancel()
             statusObserverJob = null
             statusObservedId = null
@@ -362,13 +363,25 @@ class EmergencyViewModel(
 
     fun markAsNotified(emergencyId: String) { _notifiedEmergencyIds.add(emergencyId) }
 
+    // Pedidos que o ajudante recusou nesta sessão: saem da lista de pedidos recebidos para
+    // que o app não reabra a tela de aceite deles quando a lista mudar.
+    private val _declinedEmergencyIds = mutableSetOf<String>()
+
+    fun declineIncomingEmergency(emergencyId: String) {
+        _declinedEmergencyIds.add(emergencyId)
+        _state.update { state ->
+            state.copy(incomingEmergencies = state.incomingEmergencies.filterNot { it.id == emergencyId })
+        }
+    }
+
     private fun observeIncomingEmergencies(latitude: Double, longitude: Double) {
         incomingEmergenciesObserverJob?.cancel()
         incomingEmergenciesObserverJob = viewModelScope.coroutineScope.launch {
             try {
                 emergencyRepository.observeNearbyEmergencies(latitude, longitude, HELPER_RADIUS_KM)
                     .collect { emergencies ->
-                        _state.update { it.copy(incomingEmergencies = emergencies) }
+                        val notDeclined = emergencies.filterNot { it.id in _declinedEmergencyIds }
+                        _state.update { it.copy(incomingEmergencies = notDeclined) }
                     }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // deixa o job cancelar normalmente

@@ -121,7 +121,7 @@ struct EmergencyResponseView: View {
                 }
             }
         }
-        .navigationTitle("Emergência Próxima")
+        .navigationTitle("Ajuda Solicitada")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             FileLogger.shared.write(level: "INFO", tag: "EmergencyResponseView", message: "appeared emergencyId=\(emergencyId)")

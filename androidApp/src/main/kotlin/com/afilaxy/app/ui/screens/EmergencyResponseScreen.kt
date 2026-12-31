@@ -1,6 +1,7 @@
 package com.afilaxy.app.ui.screens
 
 import android.app.NotificationManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -14,6 +15,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.afilaxy.app.R
+import com.afilaxy.app.navigation.AppRoutes
 import com.afilaxy.presentation.emergency.EmergencyViewModel
 import com.afilaxy.util.FileLogger
 import org.koin.compose.koinInject
@@ -39,6 +41,27 @@ fun EmergencyResponseScreen(
             .fold(0) { acc, c -> acc * 31 + c.code }
         nm.cancel(safeId)
     }
+
+    // Sai da tela sem aceitar (recusar, voltar ou pedido vencido). Aberta pela notificação com
+    // o app fechado, esta tela é a única da pilha e popBackStack() não teria para onde voltar:
+    // nesse caso vai para a Home.
+    // Guard: dois toques (ou toque + fim da contagem) não podem tirar duas telas da pilha.
+    var leaving by remember { mutableStateOf(false) }
+    fun leaveWithoutAccepting() {
+        if (leaving) return
+        leaving = true
+        viewModel.declineIncomingEmergency(emergencyId)
+        cancelEmergencyNotification()
+        if (navController.previousBackStackEntry != null) {
+            navController.popBackStack()
+        } else {
+            navController.navigate(AppRoutes.HOME) {
+                popUpTo(navController.graph.id) { inclusive = true }
+            }
+        }
+    }
+
+    BackHandler { leaveWithoutAccepting() }
 
     // Sincroniza countdown e pré-carrega estado da emergência no ViewModel
     LaunchedEffect(Unit) {
@@ -89,16 +112,14 @@ fun EmergencyResponseScreen(
         // Emergência já expirada ao abrir — cancela notificação e volta imediatamente
         if (System.currentTimeMillis() >= expiresAt) {
             FileLogger.log("INFO", "EmergencyResponseScreen", "already expired on open — dismissing emergencyId=$emergencyId")
-            cancelEmergencyNotification()
-            navController.popBackStack()
+            leaveWithoutAccepting()
             return@LaunchedEffect
         }
         while (true) {
             val remaining = ((expiresAt - System.currentTimeMillis()) / 1000).toInt().coerceAtLeast(0)
             secondsLeft = remaining
             if (remaining == 0) {
-                cancelEmergencyNotification()
-                navController.popBackStack()
+                leaveWithoutAccepting()
                 break
             }
             kotlinx.coroutines.delay(1_000)
@@ -146,9 +167,9 @@ fun EmergencyResponseScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("🆘 Emergência Disponível") },
+                title = { Text("🆘 Ajuda Solicitada") },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { leaveWithoutAccepting() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }
@@ -243,7 +264,10 @@ fun EmergencyResponseScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     
                     OutlinedButton(
-                        onClick = { navController.popBackStack() },
+                        onClick = {
+                            FileLogger.log("INFO", "EmergencyResponseScreen", "declined emergencyId=$emergencyId")
+                            leaveWithoutAccepting()
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Não, recusar")
