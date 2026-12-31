@@ -3,6 +3,7 @@ package com.afilaxy.app.service
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
@@ -18,15 +19,35 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
+const val EMERGENCY_CHANNEL_ID = "afilaxy_emergency"
+private const val VIBRATION_PAUSE_MS = 0L         // pausa inicial do padrão de vibração
+private const val VIBRATION_BUZZ_MS = 1_000L      // duração do buzz de emergência
+private const val VIBRATION_GAP_MS = 500L         // gap entre buzzes
+
+/**
+ * Canal das emergências, criado quando o app abre (AflixyApplication). Com o app em segundo
+ * plano é o próprio sistema que mostra o aviso do FCM; se o canal ainda não existe, o aviso
+ * cai num canal genérico, sem pop-up nem som. O Android guarda a primeira configuração de
+ * um canal, por isso todo lugar que o cria usa esta função.
+ */
+fun createEmergencyNotificationChannel(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel(EMERGENCY_CHANNEL_ID, "Emergências", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Pedidos de ajuda de pessoas perto de você"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(VIBRATION_PAUSE_MS, VIBRATION_BUZZ_MS, VIBRATION_GAP_MS, VIBRATION_BUZZ_MS)
+            }
+        )
+    }
+}
+
 class AflixyFirebaseMessagingService : FirebaseMessagingService() {
 
     private val authRepository: AuthRepository by inject()
 
     private companion object {
         const val SANITIZE_MAX_LENGTH = 200       // limite de CWE-117 para strings externas em log
-        const val VIBRATION_PAUSE_MS = 0L         // pausa inicial do padrão de vibração
-        const val VIBRATION_BUZZ_MS = 1_000L      // duração do buzz de emergência
-        const val VIBRATION_GAP_MS = 500L         // gap entre buzzes
         const val NOTIFICATION_ID_HASH_LENGTH = 8     // chars alfanuméricos para hash estável
         const val NOTIFICATION_ID_HASH_MULTIPLIER = 31 // multiplicador primo do hash
         const val NOTIFICATION_TEXT_TITLE_MAX = 64    // máx chars de título de notificação
@@ -147,7 +168,7 @@ class AflixyFirebaseMessagingService : FirebaseMessagingService() {
         // pelo sistema — sai cedo antes de montar canal/PendingIntent (C1).
         if (!canPostNotifications()) return
 
-        val channelId = "afilaxy_emergency"
+        val channelId = EMERGENCY_CHANNEL_ID
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("emergencyId", emergencyId)
@@ -158,11 +179,7 @@ class AflixyFirebaseMessagingService : FirebaseMessagingService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            notificationManager.createNotificationChannel(
-                NotificationChannel(channelId, "Emergências", NotificationManager.IMPORTANCE_HIGH)
-            )
-        }
+        createEmergencyNotificationChannel(this)
         notificationManager.notify(
             safeNotificationId(emergencyId),
             NotificationCompat.Builder(this, channelId)
@@ -181,7 +198,7 @@ class AflixyFirebaseMessagingService : FirebaseMessagingService() {
         // pelo sistema — sai cedo antes de montar canal/PendingIntent (C1).
         if (!canPostNotifications()) return
 
-        val channelId = "afilaxy_emergency"
+        val channelId = EMERGENCY_CHANNEL_ID
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("emergencyId", emergencyId)
@@ -192,14 +209,7 @@ class AflixyFirebaseMessagingService : FirebaseMessagingService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            notificationManager.createNotificationChannel(
-                NotificationChannel(channelId, "Emergências", NotificationManager.IMPORTANCE_HIGH).apply {
-                    enableVibration(true)
-                    vibrationPattern = longArrayOf(VIBRATION_PAUSE_MS, VIBRATION_BUZZ_MS, VIBRATION_GAP_MS, VIBRATION_BUZZ_MS)
-                }
-            )
-        }
+        createEmergencyNotificationChannel(this)
         notificationManager.notify(
             safeNotificationId(emergencyId),
             NotificationCompat.Builder(this, channelId)
@@ -235,7 +245,7 @@ class AflixyFirebaseMessagingService : FirebaseMessagingService() {
         // pelo sistema — sai cedo antes de montar canal/PendingIntent (C1).
         if (!canPostNotifications()) return
 
-        val channelId = "afilaxy_emergency"
+        val channelId = EMERGENCY_CHANNEL_ID
         val notificationId = emergencyId
             ?.let { safeNotificationId(it) }
             ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
@@ -263,16 +273,7 @@ class AflixyFirebaseMessagingService : FirebaseMessagingService() {
 
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                "Emergências",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Notificações de emergências"
-            }
-            notificationManager.createNotificationChannel(channel)
-        }
+        createEmergencyNotificationChannel(this)
 
         notificationManager.notify(notificationId, notificationBuilder.build())
     }

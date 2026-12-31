@@ -4,6 +4,7 @@ import android.app.Application
 import com.afilaxy.app.analytics.AnalyticsManager
 import com.afilaxy.app.performance.AnrOptimizer
 import com.afilaxy.app.performance.LogOptimizer
+import com.afilaxy.app.service.createEmergencyNotificationChannel
 import com.afilaxy.app.workers.ActReminderWorker
 import com.afilaxy.app.workers.EveningCheckInWorker
 import com.afilaxy.app.workers.MorningCheckInWorker
@@ -80,6 +81,7 @@ class AflixyApplication : Application() {
         withContext(Dispatchers.Main) {
             // Cria canais de notificação (necessário Android 8+)
             createCheckInNotificationChannel(this@AflixyApplication)
+            createEmergencyNotificationChannel(this@AflixyApplication)
             // Agenda workers de check-in (idempotente — ExistingWorkPolicy.REPLACE)
             // KEEP: se o worker já estiver agendado do último ciclo, não substituir.
             // REPLACE causaria reset do delay a cada abertura do app, podendo disparar
